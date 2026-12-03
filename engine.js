@@ -123,6 +123,16 @@ function strategic(){
    }else{score[k]+=Math.max(0,11-bestHeir[k])*1.15+Math.min(nHeir[k],3)*.65}
    for(let j=0;j<2;j++){let pressure=king[enemy]>=0?clamp(1.7-paths[0][j][king[enemy]]*.16,.3,1.7):clamp(1.1-nearHeirs[enemy][j]*.07,.35,1);
     score[k]+=pressure*(Math.max(0,7-gateNear[k][j])*1.85+Math.min(2,gateCover[k][j])*3.6)}
+   if(king[k]>=0){
+    let routePlans=[];
+    for(let j=0;j<2;j++){let i=king[k],route=paths[0][j][i]+1,cost=0;for(let target of [entry[j],doors[j]]){let blocker=b[target];if(!blocker||blocker.s===k||matrix[0][blocker.t])continue;
+      let nearest=30;for(let z=0;z<b.length;z++){let p=b[z];if(!p||p.s!==k||p.t===0||!matrix[p.t][blocker.t])continue;
+        // Approach a square from which the blocker can be captured.
+        for(let from of graph[p.t][target]){let d=Math.abs(z%W-from%W)+Math.abs(Math.floor(z/W)-Math.floor(from/W));if(p.t===2&&((z%W+Math.floor(z/W))%2!==((from%W+Math.floor(from/W))%2)))continue;nearest=Math.min(nearest,d)}
+      }cost+=3+Math.min(10,nearest)*.85
+    }routePlans.push(route*1.6+cost)}
+    score[k]-=Math.min(...routePlans)*.85;
+   }
    score[k]+=(g.turn===k?.55:.12)*threat[k];
    if(royalThreat[k]&&g.turn===k)score[k]+=180;
   }
@@ -148,7 +158,7 @@ function strategic(){
   let v=view(g,s),list=actions(v,s);if(!list.length)return [];
   let ns=level==="hard"?3:level==="normal"?2:1,scenes=Array.from({length:ns},()=>sample(v,s)),origin=scenes.map(z=>evaluate(z,s));
   const information=a=>{let q=v.board[a.j];if(!q||q.s===s||q.t!==null)return 0;let n=q.possible?.length||3;return Math.log2(n)*(a.kind==="inspect"?1.65:1.0)};
-  const repetition=a=>{if(a.kind!=="move")return 0;let text=side(s)+": "+coord(a.i)+" → "+coord(a.j),reverse=side(s)+": "+coord(a.j)+" → "+coord(a.i);return (g.log||[]).slice(0,12).reduce((n,m)=>n+(m.startsWith(text)?1.2:m.startsWith(reverse)?.65:0),0)};
+  const repetition=a=>{if(a.kind!=="move")return 0;let text=side(s)+": "+coord(a.i)+" → "+coord(a.j),reverse=side(s)+": "+coord(a.j)+" → "+coord(a.i);return (g.log||[]).slice(0,24).reduce((n,m)=>n+(m.startsWith(text)?1.6:m.startsWith(reverse)?.9:0),0)*(1+g.quiet/70)};
   let ranked=list.map(a=>{let values=scenes.map((z,k)=>evaluate(advance(z,a),s)-origin[k]),avg=values.reduce((a,b)=>a+b,0)/ns,low=Math.min(...values);let info=information(a),penalty=repetition(a);
    return {a,n:avg*.8+low*.2+info-penalty,info,penalty,immediate:values.every(x=>x>8000)}});
   ranked.sort((a,b)=>b.n-a.n);
