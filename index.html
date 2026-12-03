@@ -24,14 +24,14 @@
 .cell.legal:after{border:2px solid #fbe09b;background:#ffdd7022}
 .crest svg{display:block;width:52px;height:52px}
 .token{border-radius:8px;box-shadow:0 4px 5px #0006,inset 0 1px 2px #fff3}
-@media(min-width:1000px){.boardframe{max-width:min(530px,calc((100svh - 190px)*.74));min-width:330px}}
+@media(min-width:1000px){.boardframe{max-width:min(530px,calc((100svh - 190px)*.63));min-width:330px}}
 @media(max-width:720px){.boardframe{max-width:420px;padding:6px}.crest svg{width:42px;height:42px}}
 </style></head>
 <body><header class="top"><div class="brand"><div class="crest" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#171c24"/><path d="M10 19l11 9 11-17 11 17 11-9-7 27H17z" fill="#d9b76e" stroke="#f4dc9c" stroke-width="2" stroke-linejoin="round"/><path d="M17 51h30" stroke="#f4dc9c" stroke-width="4" stroke-linecap="round"/><circle cx="10" cy="17" r="3" fill="#f4dc9c"/><circle cx="32" cy="9" r="3" fill="#f4dc9c"/><circle cx="54" cy="17" r="3" fill="#f4dc9c"/></svg></div><div><h1>CORONA CEGA</h1><div class="tag">Quatre hereus · Un rei · Cap certesa</div></div></div><div class="tools"><select id="mode" aria-label="Mode de joc"><option value="bot">Contra la màquina</option><option value="local">Dos jugadors locals</option></select><select id="difficulty" aria-label="Dificultat"><option value="easy">Fàcil</option><option selected value="normal">Normal</option><option value="hard">Difícil</option></select><button id="rulesBtn">Reglament</button><button id="reset">Nova partida</button></div></header>
-<main class="layout"><section class="arena"><div class="status"><div><strong id="turn" aria-live="polite"></strong><div id="state" class="muted"></div></div><span id="counter" class="muted"></span></div><div class="boardframe"><div class="board" id="board" aria-label="Tauler de 7 columnes i 11 files"></div></div><div class="bottomline legend"><span>▧ Mur infranquejable</span><span>⌑ Porta A6 / G6</span><span>? Identitat oculta</span><span>♚ Rei</span></div></section><aside class="sidebar"><section class="panel" id="actions"></section><section class="panel"><div class="eyebrow">Crònica de la partida</div><div class="history" id="history" aria-live="polite"></div></section></aside></main>
-<footer>CORONA CEGA · Versió 1.1 · Joc d'estratègia i deducció</footer>
+<main class="layout"><section class="arena"><div class="status"><div><strong id="turn" aria-live="polite"></strong><div id="state" class="muted"></div></div><span id="counter" class="muted"></span></div><div class="boardframe"><div class="board" id="board" aria-label="Tauler de 7 columnes i 13 files"></div></div><div class="bottomline legend"><span>▧ Mur infranquejable</span><span>⌑ Porta A7 / G7</span><span>? Identitat oculta</span><span>♚ Rei</span></div></section><aside class="sidebar"><section class="panel" id="actions"></section><section class="panel"><div class="eyebrow">Crònica de la partida</div><div class="history" id="history" aria-live="polite"></div></section></aside></main>
+<footer>CORONA CEGA · Versió 1.2 · Joc d'estratègia i deducció</footer>
 <div id="cover" class="overlay" hidden><div class="coverbox"><div class="crest">♚</div><h2>Identitats protegides</h2><p id="coverText"></p><p class="muted">Passa el dispositiu al següent jugador abans de continuar.</p><button class="primary" id="continue">Estic preparat</button></div></div>
-<dialog id="rules"><button id="closeRules" style="float:right">Tancar</button><h2>Reglament de Corona Cega</h2><p>Dos jugadors, 15 fitxes cadascun: 4 Hereus, 3 Cavallers, 3 Espies, 4 Camperols i 1 Assassí. Col·loca 14 fitxes a les dues files pròpies; la que sobra queda a la reserva i es pot desplegar en una casella pròpia lliure gastant un torn. Rei i Hereu: una casella ortogonal. Cavaller: una casella diagonal. Camperol: una o dues caselles ortogonals sense saltar. Assassí: una casella en qualsevol direcció. Espia: una casella ortogonal; pot dedicar un torn a revelar la primera peça rival en una línia horitzontal o vertical, sense travessar murs ni fitxes. L’Espia també es revela. Les fitxes rivals són ocultes fins a una revelació.</p><p><strong>Captures:</strong> la fila és l'atacant; la columna el defensor. Si l'atacant pot capturar, ocupa la casella del rival. Si no, el defensor el captura si pot. Si cap pot capturar, es mantenen a les caselles i el torn acaba. Les identitats es revelen.</p><div class="matrixwrap"><table id="matrix"></table></div><p><strong>Coronació:</strong> un cop per partida, un Hereu a la zona neutral i fora de les portes pot esdevenir Rei. Costa un torn. El rival sap que s'ha coronat un Rei, però no quin. Els Hereus coneguts poden tornar a ser incerts.</p><p><strong>Renúncia:</strong> fins a dues vegades per partida, transforma un Hereu en una peça pròpia capturada (Cavaller, Espia, Camperol o Assassí). Es consumeix una peça de la reserva i un torn; la transformació és pública. No pots renunciar a l'últim Hereu abans de coronar.</p><p><strong>Victòria:</strong> porta el Rei a A6 o G6, captura el Rei contrari o elimina tots els Hereus rivals abans de la coronació. Si no hi ha accions legals, perd el jugador de torn. Empat després de 60 torns sense captures. En mode local, es tapa el tauler entre torns. El bot decideix només amb informació visible i identitats pròpies.</p></dialog>
+<dialog id="rules"><button id="closeRules" style="float:right">Tancar</button><h2>Reglament de Corona Cega</h2><p>Dos jugadors, 14 fitxes cadascun: 4 Hereus, 3 Cavallers, 2 Espies, 4 Camperols i 1 Assassí. Tauler de 7 × 13. Col·loca totes les fitxes lliurement a les tres files pròpies (21 caselles). Rei i Hereu: una casella ortogonal. Cavaller: una casella diagonal. Camperol: una o dues caselles ortogonals sense saltar. Assassí: una casella en qualsevol direcció. Espia: una casella ortogonal; pot dedicar un torn a revelar la primera peça rival en una línia horitzontal o vertical, sense travessar murs ni fitxes. L’Espia també es revela. Les fitxes rivals són ocultes fins a una revelació.</p><p><strong>Captures:</strong> la fila és l'atacant; la columna el defensor. Si l'atacant pot capturar, ocupa la casella del rival. Si no, el defensor el captura si pot. Si cap pot capturar, es mantenen a les caselles i el torn acaba. Les identitats es revelen.</p><div class="matrixwrap"><table id="matrix"></table></div><p><strong>Coronació:</strong> un cop per partida, un Hereu a la zona neutral i fora de les portes pot esdevenir Rei. Costa un torn. El rival sap que s'ha coronat un Rei, però no quin. Els Hereus coneguts poden tornar a ser incerts.</p><p><strong>Renúncia:</strong> fins a dues vegades per partida, transforma un Hereu en una peça pròpia capturada (Cavaller, Espia, Camperol o Assassí). Es consumeix una peça de la reserva i un torn; la transformació és pública. No pots renunciar a l'últim Hereu abans de coronar.</p><p><strong>Victòria:</strong> porta el Rei a A7 o G7, captura el Rei contrari o elimina tots els Hereus rivals abans de la coronació. Si no hi ha accions legals, perd el jugador de torn. Empat després de 60 torns sense captures. En mode local, es tapa el tauler entre torns. El bot decideix només amb informació visible i identitats pròpies.</p></dialog>
 <script>(function ui(E){
  const $=id=>document.getElementById(id);
  let g,mode="bot",level="normal",phase="setup",s=0,placements=[],pick=1,selected=-1,notes=[{},{}],covered=false,timer=null,notice="",startSide=0;
@@ -59,14 +59,14 @@
  function execute(a){if(!E.play(g,a))return;selected=-1;notice="";if(g.winner!==null){render();return}if(mode==="local"){cover("Torn del jugador "+E.side(g.turn).toLowerCase()+".");return}render();scheduleBot()}
  function click(i){if(covered||g.winner!==null)return;if(phase==="setup"){setupClick(i);return}if(mode==="bot"&&g.turn===1)return;
   let p=g.board[i];if(p&&p.s===g.turn){selected=selected===i?-1:i;notice="";render();return}
-  let a=E.actions(g).find(a=>(a.kind==="move"&&a.i===selected||a.kind==="deploy"&&selected===-2)&&a.j===i);
+  let a=E.actions(g).find(a=>(a.kind==="move"&&a.i===selected)&&a.j===i);
   if(a)execute(a);else{selected=-1;render()}
  }
  function renderBoard(){let el=$("board");el.replaceChildren();let v=phase==="setup"?s:mode==="bot"?0:g.turn;
-  let legal=phase==="play"&&!covered&&g.winner===null?E.actions(g).filter(a=>a.kind==="move"&&a.i===selected||a.kind==="deploy"&&selected===-2).map(a=>a.j):[];
-  for(let r=0;r<11;r++)for(let c=0;c<7;c++){
-   let i=v===1&&mode==="local"?76-(r*7+c):r*7+c,wall=E.walls.has(i),door=E.doors.includes(i);
-   let b=button("",()=>click(i),"cell "+((r+c)%2?"dark":"light"));b.dataset.index=i;b.setAttribute("aria-label",E.coord(i));if(wall)b.classList.add("wall");if(door)b.classList.add("door");if(phase==="setup"){if(E.home(i,s)){b.classList.add("deploy-zone");if(!placements.some(p=>p.i===i))b.classList.add("deploy-free")}else{b.classList.add("inactive");b.disabled=true}}if(i===selected)b.classList.add("selected");if(legal.includes(i))b.classList.add("legal");if(wall)b.disabled=true;
+  let legal=phase==="play"&&!covered&&g.winner===null?E.actions(g).filter(a=>a.kind==="move"&&a.i===selected).map(a=>a.j):[];
+  for(let r=0;r<E.H;r++)for(let c=0;c<E.W;c++){
+   let i=v===1&&mode==="local"?E.W*E.H-1-(r*E.W+c):r*E.W+c,wall=E.walls.has(i),door=E.doors.includes(i);
+   let b=button("",()=>click(i),"cell "+((r+c)%2?"dark":"light"));b.dataset.index=i;b.setAttribute("aria-label",E.coord(i));if(wall)b.classList.add("wall");if(door)b.classList.add("door");if(phase==="setup"){if(E.home(i,s)){b.classList.add("deploy-zone");if(placements.length<E.roster.length&&!placements.some(p=>p.i===i))b.classList.add("deploy-free")}else{b.classList.add("inactive");b.disabled=true}}if(i===selected)b.classList.add("selected");if(legal.includes(i))b.classList.add("legal");if(wall)b.disabled=true;
    if(door)line(b,"⌑","gate");if(wall)line(b,"","brick");
    let p=covered?null:phase==="setup"?placements.find(x=>x.i===i):g.board[i];
    if(p){let ps=phase==="setup"?s:p.s,visible=phase==="setup"||g.winner!==null||ps===v||p.known&&!p.maybe,token=document.createElement("span");token.className="token p"+ps+(visible&&p.t===0?" royal":"");
@@ -74,21 +74,21 @@
     token.title=visible?name(p.t):p.maybe?"Hereu o Rei":"Identitat oculta";b.setAttribute("aria-label",E.coord(i)+" "+(visible?name(p.t):"fitxa oculta"));append(b,token);
     if(phase==="play"&&!visible&&notes[v][p.id]!==undefined)line(b,sym(notes[v][p.id]),"note");
    }
-   if(r===10||c===0)line(b,E.coord(i),"coordinate");append(el,b);
+   if(r===E.H-1||c===0)line(b,E.coord(i),"coordinate");append(el,b);
   }
  }
  function renderPanel(){let el=$("actions");el.replaceChildren();if(covered)return;
   if(phase==="setup"){
-   line(el,"Desplegament secret","eyebrow");line(el,"Col·loca 14 de les 15 fitxes","sectiontitle");line(el,"Les caselles daurades de les dues files pròpies indiquen on pots col·locar. La fitxa restant serà la reserva. Toca una fitxa per retirar-la.","muted");
+   line(el,"Desplegament secret","eyebrow");line(el,"Col·loca les teves 14 fitxes","sectiontitle");line(el,"Les caselles daurades de les tres files pròpies indiquen on pots col·locar. Tria 14 de les 21 caselles. Toca una fitxa per retirar-la.","muted");
    let palette=document.createElement("div");palette.className="palette";
    for(let t=1;t<6;t++){let left=E.roster.filter(x=>x===t).length-count(placements,t),b=button(sym(t)+"  "+name(t)+"  ·  "+left,()=>{pick=t;render()},pick===t?"active":"");b.disabled=left===0;append(palette,b)}append(el,palette);
-   append(el,button("Distribució automàtica",()=>{placements=E.auto(s);render()}));append(el,button("Buidar tauler",()=>{placements=[];pick=1;render()}));if(placements.length===14){let t=[1,2,3,4,5].find(t=>count(placements,t)<E.roster.filter(x=>x===t).length);line(el,"Reserva: "+sym(t)+" "+name(t),"reserve")}let ready=button("Confirmar · "+placements.length+"/14",endSetup,"primary");ready.disabled=placements.length!==14;append(el,ready);return
+   append(el,button("Distribució automàtica",()=>{placements=E.auto(s);render()}));append(el,button("Buidar tauler",()=>{placements=[];pick=1;render()}));let ready=button("Confirmar · "+placements.length+"/14",endSetup,"primary");ready.disabled=placements.length!==14;append(el,ready);return
   }
   line(el,"Tauler de comandament","eyebrow");
   if(g.winner!==null){line(el,g.winner===-1?"Partida empatada":E.side(g.winner)+" guanya","sectiontitle");line(el,g.reason,"muted");append(el,button("Nova partida",newMatch,"primary"));return}
   if(mode==="bot"&&g.turn===1){line(el,"El rival està pensant…","sectiontitle");return}
   let p=g.board[selected];line(el,p&&p.s===g.turn?name(p.t)+" · "+E.coord(selected):"Selecciona una fitxa","sectiontitle");
-  line(el,p&&p.s===g.turn?["1 casella en creu","1 casella en creu","1 casella diagonal","1 casella en creu · inspecció en línia recta","Fins a 2 caselles en creu","1 casella en qualsevol direcció"][p.t]:"Selecciona una fitxa per veure els moviments vàlids.","muted");if(g.bench[g.turn]!==null){let rb=button("Reserva: "+sym(g.bench[g.turn])+" "+name(g.bench[g.turn]),()=>{selected=selected===-2?-1:-2;render()},selected===-2?"active":"");rb.disabled=!E.actions(g).some(a=>a.kind==="deploy");append(el,rb);if(selected===-2)line(el,"Tria una casella pròpia lliure. Desplegar consumeix un torn.","muted")}
+  line(el,p&&p.s===g.turn?["1 casella en creu","1 casella en creu","1 casella diagonal","1 casella en creu · inspecció en línia recta","Fins a 2 caselles en creu","1 casella en qualsevol direcció"][p.t]:"Selecciona una fitxa per veure els moviments vàlids.","muted");
   if(p&&p.s===g.turn){let available=E.actions(g).filter(a=>a.i===selected);
    if(p.t===3){let scans=available.filter(a=>a.kind==="inspect");line(el,"Inspecció: revela la primera peça rival de cada línia lliure. Consumeix un torn i revela l’Espia.","muted");for(let a of scans)append(el,button("◉  Inspeccionar "+E.coord(a.j),()=>execute(a)));if(!scans.length)line(el,"Cap objectiu visible per inspeccionar.","muted")}
    if(p.t===1){let crown=available.find(a=>a.kind==="crown");if(crown)append(el,button("♚  Coronar en secret",()=>{if(confirm("Coronar aquest Hereu és irreversible. Confirmar?"))execute(crown)},"primary"));
@@ -107,7 +107,7 @@
  function render(){
   $("cover").hidden=!covered;
   $("turn").textContent=covered?"Canvi de jugador":phase==="setup"?"Preparació · "+E.side(s):g.winner!==null?(g.winner===-1?"Empat":E.side(g.winner)+" guanya"):"Torn de "+E.side(g.turn);
-  $("counter").textContent=phase==="setup"?"15 fitxes · 14 al tauler + 1 reserva":"Torn "+(g.round+1)+" · "+g.quiet+"/60 sense captures";
+  $("counter").textContent=phase==="setup"?"14 fitxes per bàndol · 21 caselles inicials":"Torn "+(g.round+1)+" · "+g.quiet+"/60 sense captures";
   $("state").textContent=phase==="setup"?"Quatre hereus. Un rei. Cap certesa.":"Coronació: blau "+(g.crowned[0]?"✓":"—")+" · granat "+(g.crowned[1]?"✓":"—");
   $("history").replaceChildren();if(covered)line($("history"),"Historial ocult durant el canvi.","muted");else if(!g.log.length)line($("history"),"Encara no hi ha moviments.","muted");else for(let msg of g.log)line($("history"),msg,"event");
   renderBoard();renderPanel()
@@ -119,34 +119,33 @@
  restart()
 })((function engine(){
  const types=["Rei","Hereu","Cavaller","Espia","Camperol","Assassí"],symbols=["♚","♙","♞","◉","♟","✦"];
- const roster=[1,1,1,1,2,2,2,3,3,3,4,4,4,4,5];
+ const roster=[1,1,1,1,2,2,2,3,3,4,4,4,4,5];
  const matrix=[[0,0,1,0,0,0],[0,0,0,0,0,1],[1,0,1,1,1,1],[1,1,0,1,1,1],[1,1,0,0,1,1],[1,1,1,1,1,1]];
- const W=7,H=11,doors=[35,41],walls=new Set([21,27,28,29,33,34,42,43,47,48,49,55]);
+ const W=7,H=13,doors=[42,48],walls=new Set([28,34,35,36,40,41,49,50,54,55,56,62]);
  const orth=[[1,0],[-1,0],[0,1],[0,-1]],diag=[[1,1],[1,-1],[-1,1],[-1,-1]];
- const home=(i,s)=>Number.isInteger(i)&&i>=0&&i<77&&(s===0?i>=63:i<14);
- const neutral=i=>i>=14&&i<63&&!walls.has(i)&&!doors.includes(i);
- const side=s=>s===0?"Blau":"Granat",coord=i=>"ABCDEFG"[i%7]+(11-Math.floor(i/7));
+ const home=(i,s)=>Number.isInteger(i)&&i>=0&&i<W*H&&(s===0?i>=W*(H-3):i<W*3);
+ const neutral=i=>i>=W*3&&i<W*(H-3)&&!walls.has(i)&&!doors.includes(i);
+ const side=s=>s===0?"Blau":"Granat",coord=i=>"ABCDEFG"[i%7]+(H-Math.floor(i/W));
  const dist=(a,b)=>Math.abs(a%7-b%7)+Math.abs(Math.floor(a/7)-Math.floor(b/7));
- function rays(board,i,dirs,limit){let result=[];for(let [dx,dy] of dirs)for(let n=1;n<=limit;n++){let x=i%7+dx*n,y=Math.floor(i/7)+dy*n;if(x<0||x>=7||y<0||y>=11)break;let j=y*7+x;if(walls.has(j))break;result.push(j);if(board[j])break}return result}
+ function rays(board,i,dirs,limit){let result=[];for(let [dx,dy] of dirs)for(let n=1;n<=limit;n++){let x=i%7+dx*n,y=Math.floor(i/7)+dy*n;if(x<0||x>=W||y<0||y>=H)break;let j=y*7+x;if(walls.has(j))break;result.push(j);if(board[j])break}return result}
  function destinations(board,i,t){return rays(board,i,t===2?diag:t===5?[...orth,...diag]:orth,t===4?2:1)}
  function adj(i){return rays([],i,orth,1)}
- function fresh(){return {board:Array(77).fill(null),turn:0,round:0,quiet:0,crowned:[false,false],renounced:[0,0],pool:[Array(6).fill(0),Array(6).fill(0)],bench:[null,null],winner:null,reason:"",log:[]}}
+ function fresh(){return {board:Array(W*H).fill(null),turn:0,round:0,quiet:0,crowned:[false,false],renounced:[0,0],pool:[Array(6).fill(0),Array(6).fill(0)],winner:null,reason:"",log:[]}}
  function piece(s,t,id){return {s,t,id,known:false,maybe:false}}
- function setup(g,s,positions){if(positions.length!==14||new Set(positions.map(v=>v.i)).size!==14||positions.some(v=>!home(v.i,s)))throw Error("Desplegament invàlid");let left=roster.slice();for(let v of positions){let k=left.indexOf(v.t);if(k<0)throw Error("Categoria invàlida");left.splice(k,1)}g.bench[s]=left[0];positions.forEach((v,k)=>g.board[v.i]=piece(s,v.t,s+"-"+k))}
+ function setup(g,s,positions){if(positions.length!==roster.length||new Set(positions.map(v=>v.i)).size!==roster.length||positions.some(v=>!home(v.i,s)))throw Error("Desplegament invàlid");let left=roster.slice();for(let v of positions){let k=left.indexOf(v.t);if(k<0)throw Error("Categoria invàlida");left.splice(k,1)}if(left.length)throw Error("Falten fitxes");positions.forEach((v,k)=>g.board[v.i]=piece(s,v.t,s+"-"+k))}
  function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
- function auto(s){let squares=shuffle(Array.from({length:77},(_,i)=>i).filter(i=>home(i,s)));return shuffle(roster).slice(0,14).map((t,k)=>({t,i:squares[k]}))}
- function actions(g,s=g.turn){if(g.winner!==null)return [];let out=[],heirs=g.board.filter(p=>p&&p.s===s&&p.t===1).length+(g.bench[s]===1?1:0);
+ function auto(s){let squares=shuffle(Array.from({length:W*H},(_,i)=>i).filter(i=>home(i,s)));return shuffle(roster).map((t,k)=>({t,i:squares[k]}))}
+ function actions(g,s=g.turn){if(g.winner!==null)return [];let out=[],heirs=g.board.filter(p=>p&&p.s===s&&p.t===1).length;
   g.board.forEach((p,i)=>{if(!p||p.s!==s)return;for(let j of destinations(g.board,i,p.t)){if(!g.board[j]||g.board[j].s!==s)out.push({kind:"move",i,j})}
-   if(p.t===3)for(let j of rays(g.board,i,orth,11)){let q=g.board[j];if(q&&q.s!==s&&(!q.known||q.maybe))out.push({kind:"inspect",i,j})}
+   if(p.t===3)for(let j of rays(g.board,i,orth,Math.max(W,H))){let q=g.board[j];if(q&&q.s!==s&&(!q.known||q.maybe))out.push({kind:"inspect",i,j})}
    if(p.t===1){if(!g.crowned[s]&&neutral(i))out.push({kind:"crown",i});if(g.renounced[s]<2&&(g.crowned[s]||heirs>1))for(let t=2;t<6;t++)if(g.pool[s][t]>0)out.push({kind:"convert",i,t})}
-  });if(g.bench[s]!==null)for(let j=0;j<77;j++)if(home(j,s)&&!g.board[j])out.push({kind:"deploy",j});return out
+  });return out
  }
  function finish(g,s,reason){g.winner=s;g.reason=reason}
  function play(g,a){
   if(!actions(g).some(b=>b.kind===a.kind&&b.i===a.i&&b.j===a.j&&b.t===a.t))return false;
   let s=g.turn,p=g.board[a.i],msg="",capture=false;
   const remove=i=>{let q=g.board[i];g.pool[q.s][q.t]++;g.board[i]=null;capture=true;if(q.t===0)finish(g,1-q.s,"El Rei rival ha estat capturat.")};
-  if(a.kind==="deploy"){g.board[a.j]=piece(s,g.bench[s],s+"-reserve");g.bench[s]=null;msg=side(s)+" desplega la reserva a "+coord(a.j)+"."}
   if(a.kind==="inspect"){let q=g.board[a.j];p.known=q.known=true;p.maybe=q.maybe=false;msg=side(s)+": Espia "+coord(a.i)+" revela "+types[q.t]+" a "+coord(a.j)+"."}
   if(a.kind==="crown"){g.crowned[s]=true;for(let q of g.board)if(q&&q.s===s&&q.known&&q.t===1&&neutral(g.board.indexOf(q)))q.maybe=true;p.maybe=p.known;p.t=0;msg=side(s)+" ha coronat un Rei en secret."}
   if(a.kind==="convert"){g.pool[s][a.t]--;g.renounced[s]++;p.t=a.t;p.known=true;p.maybe=false;msg=side(s)+": "+coord(a.i)+" renuncia i es converteix en "+types[a.t]+"."}
@@ -160,17 +159,17 @@
    if(g.winner===null&&g.board[a.j]===p&&p.t===0&&doors.includes(a.j))finish(g,s,"El Rei ha arribat a una porta.")
   }
   g.log.unshift(msg);g.round++;g.quiet=capture?0:g.quiet+1;
-  if(g.winner===null)for(let k=0;k<2;k++)if(!g.crowned[k]&&g.bench[k]!==1&&!g.board.some(q=>q&&q.s===k&&q.t===1))finish(g,1-k,"El rival ja no té cap Hereu.");
+  if(g.winner===null)for(let k=0;k<2;k++)if(!g.crowned[k]&&!g.board.some(q=>q&&q.s===k&&q.t===1))finish(g,1-k,"El rival ja no té cap Hereu.");
   if(g.winner===null&&g.quiet>=60)finish(g,-1,"60 torns consecutius sense captures.");
   g.turn=1-s;if(g.winner===null&&!actions(g).length)finish(g,s,"El rival no té accions legals.");return true
  }
- function view(g,s){return {...g,bench:g.bench.map((t,k)=>k===s?t:t===null?null:-1),board:g.board.map(p=>!p?null:p.s===s?{...p}:({s:p.s,id:p.id,known:p.known,maybe:p.maybe,t:p.known&&!p.maybe?p.t:null})),pool:g.pool.map(a=>a.slice()),crowned:g.crowned.slice(),renounced:g.renounced.slice()}}
- const distance=Array.from({length:77},(_,i)=>{let d=Array(77).fill(99),q=[i];d[i]=0;for(let k=0;k<q.length;k++)for(let j of adj(q[k]))if(d[j]===99){d[j]=d[q[k]]+1;q.push(j)}return Math.min(...doors.map(j=>d[j]))});
+ function view(g,s){return {...g,board:g.board.map(p=>!p?null:p.s===s?{...p}:({s:p.s,id:p.id,known:p.known,maybe:p.maybe,t:p.known&&!p.maybe?p.t:null})),pool:g.pool.map(a=>a.slice()),crowned:g.crowned.slice(),renounced:g.renounced.slice()}}
+ const distance=Array.from({length:W*H},(_,i)=>{let d=Array(W*H).fill(99),q=[i];d[i]=0;for(let k=0;k<q.length;k++)for(let j of adj(q[k]))if(d[j]===99){d[j]=d[q[k]]+1;q.push(j)}return Math.min(...doors.map(j=>d[j]))});
  function choose(g,s,level){let v=view(g,s),moves=actions(v,s);if(!moves.length)return null;
-  let weights=[v.crowned[1-s]?1:0,4,3,3,4,1],value=[40,5,7,5,4,9];
+  let weights=[v.crowned[1-s]?1:0,4,3,2,4,1],value=[40,5,7,5,4,9];
   const possible=q=>q.t!==null?[[q.t,1]]:q.maybe?[[0,.3],[1,.7]]:weights.map((w,t)=>[t,w/weights.reduce((a,b)=>a+b,0)]).filter(x=>x[1]);
   const risk=(i,t,from)=>{let b=v.board.slice();if(from!==undefined)b[from]=null;b[i]={s,t};let total=0;b.forEach((q,j)=>{if(q&&q.s!==s)total+=possible(q).reduce((z,[u,w])=>z+(matrix[u][t]&&destinations(b,j,u).includes(i)?w:0),0)});return total};
-  let score=a=>{if(a.kind==="deploy")return 7;let p=v.board[a.i],t=p.t;
+  let score=a=>{let p=v.board[a.i],t=p.t;
    if(a.kind==="inspect")return 2+possible(v.board[a.j]).reduce((z,[u,w])=>z+w*(u===0?10:1),0)-risk(a.i,t)*2;
    if(a.kind==="crown")return 10-distance[a.i]*1.7-risk(a.i,0)*24;
    if(a.kind==="convert")return 4+(a.t===5?2:0)-risk(a.i,a.t)*3;
