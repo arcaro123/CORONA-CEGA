@@ -78,7 +78,7 @@
   const close=()=>{d.close();cards.replaceChildren();$("revealResult").textContent="";revealOpen=false;done()};
   $("hideReveal").onclick=close;d.oncancel=e=>{e.preventDefault();close()};d.showModal();
  }
- function execute(a){if(mode==="online"){if(!onlineBusy&&!revealOpen&&g.turn===s){onlineBusy=true;sendOnline({kind:"action",action:a});render()}return}if(revealOpen||!E.play(g,a))return;extra.record(a,g);lastAction=a;selected=-1;notice="";let event=g.reveal;g.reveal=null;
+ function execute(a){if(mode==="online"){if(!onlineBusy&&!revealOpen&&g.turn===s){onlineBusy=true;sendOnline({kind:"action",action:a});render()}return}if(revealOpen||!E.play(g,a))return;extra.record(a,g);lastAction={...a,arrived:a.kind!=="move"||!g.reveal||g.board[a.j]?.id===g.reveal.a.id};selected=-1;notice="";let event=g.reveal;g.reveal=null;
   const next=()=>{if(g.winner!==null){covered=false;render();return}if(mode==="local"){pendingReveal=event;cover("Torn del jugador "+E.side(g.turn).toLowerCase()+".");return}render();scheduleBot()};
   if(event){if(mode==="local"){covered=true;$("coverText").textContent="Resolució del torn."}render();showReveal(event,next)}else next()
  }
@@ -96,7 +96,7 @@
    let p=covered?null:phase==="setup"||phase==="wait"?placements.find(x=>x.i===i):g.board[i];
    if(p){let ps=phase==="setup"||phase==="wait"?s:p.s,visible=phase==="setup"||phase==="wait"||ps===v,token=document.createElement("span");token.className="token p"+ps+(visible&&p.t===0?" royal":"");
     token.textContent=visible?sym(p.t):"?";
-    token.title=visible?name(p.t):"Identitat oculta";b.setAttribute("aria-label",E.coord(i)+" "+(visible?name(p.t):"fitxa oculta"));append(b,token);if(animate&&lastAction?.kind==="move"&&i===lastAction.j){let flip=v===1&&(mode==="local"||mode==="online")?-1:1,dx=(lastAction.i%E.W-i%E.W)*flip,dy=(Math.floor(lastAction.i/E.W)-Math.floor(i/E.W))*flip;token.style.setProperty("--dx",dx*135+"%");token.style.setProperty("--dy",dy*128+"%");token.classList.add("arrive")}if(animate&&lastAction?.kind==="crown"&&ps===v&&p.t===0)token.classList.add("crown-flash");
+    token.title=visible?name(p.t):"Identitat oculta";b.setAttribute("aria-label",E.coord(i)+" "+(visible?name(p.t):"fitxa oculta"));append(b,token);if(animate&&lastAction?.kind==="move"&&lastAction.arrived!==false&&i===lastAction.j){let flip=v===1&&(mode==="local"||mode==="online")?-1:1,dx=(lastAction.i%E.W-i%E.W)*flip,dy=(Math.floor(lastAction.i/E.W)-Math.floor(i/E.W))*flip;token.style.setProperty("--dx",dx*135+"%");token.style.setProperty("--dy",dy*128+"%");token.classList.add("arrive")}if(animate&&lastAction?.kind==="crown"&&ps===v&&p.t===0)token.classList.add("crown-flash");
 
    }
    if(r===E.H-1||c===0)line(b,E.coord(i),"coordinate");append(el,b);
@@ -152,7 +152,7 @@
   if(m.kind==="waiting"){onlineCode=m.code;$("onlineInfo").textContent="Codi: "+m.code+" · Comparteix-lo amb el teu rival.";render();return}
   if(m.kind==="queued"){$("onlineInfo").textContent="Buscant rival a la cua competitiva…";return}
   if(m.kind==="closed"){onlineBusy=false;phase="lobby";g=E.fresh();placements=[];render();openLobby();$("onlineInfo").textContent=m.msg;return}
-  if(m.kind==="setup"){animatedRound=-1;s=m.side;onlineCode=m.code;onlineRating=m.rating;phase="setup";g=E.fresh();placements=[];pick=1;selected=-1;onlineBusy=false;if($("onlineDialog").open)$("onlineDialog").close();render();return}
+  if(m.kind==="setup"){if($("revealDialog").open)$("revealDialog").close();revealOpen=false;animatedRound=-1;s=m.side;onlineCode=m.code;onlineRating=m.rating;phase="setup";g=E.fresh();placements=[];pick=1;selected=-1;onlineBusy=false;if($("onlineDialog").open)$("onlineDialog").close();render();return}
   if(m.kind==="ready"){phase="wait";onlineBusy=false;render();return}
   if(m.kind==="unlock"){onlineBusy=false;render();return}
   if(m.kind==="state"){for(let d of document.querySelectorAll("dialog[open]"))if(d.id!=="revealDialog")d.close();g=m.g;phase="play";placements=[];selected=-1;lastAction=m.lastAction||null;onlineBusy=!!m.event;if(m.match)extra.complete(m.match,g);if(m.rating!==undefined)onlineRating=m.rating;render();
