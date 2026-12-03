@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#111a24"><title>Corona Cega — Joc d'estratègia</title>
+<style>
+:root{color-scheme:dark;--bg:#101820;--panel:#1a2530;--gold:#dcc18a;--ink:#f2eee6;--muted:#a9b5c2;--line:#354353;font-family:system-ui,-apple-system,Segoe UI,sans-serif}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 0,#263442,#101820 55%);color:var(--ink);min-height:100vh}button,select{font:inherit}button{cursor:pointer;color:inherit;background:#253340;border:1px solid #46576a;border-radius:8px;padding:10px 12px;transition:background .12s,transform .12s}button:hover:not(:disabled){background:#354657}button:focus-visible,select:focus-visible{outline:2px solid #e8cb85;outline-offset:2px}button:disabled{opacity:.42;cursor:default}.primary{background:#d6b46d;color:#181c20;font-weight:750;border-color:#e3c88a}.primary:hover:not(:disabled){background:#ead398}.active{border-color:#e6c77e;color:#ffe0a2}.top{max-width:1320px;margin:auto;padding:20px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line)}.brand{display:flex;gap:14px;align-items:center}.crest{font-size:43px;color:var(--gold);line-height:1}.brand h1{font-family:Georgia,serif;font-weight:500;letter-spacing:.13em;font-size:clamp(23px,3vw,34px);margin:0}.tag{color:#bdab87;font-size:11px;letter-spacing:.14em;text-transform:uppercase}.tools{display:flex;gap:7px;flex-wrap:wrap;align-items:center}select{color:var(--ink);background:#253340;border:1px solid #46576a;padding:9px;border-radius:8px;max-width:100%}.layout{max-width:1320px;margin:0 auto;padding:24px;display:grid;grid-template-columns:minmax(0,1fr) minmax(265px,320px);gap:22px;align-items:start}.arena{min-width:0}.status{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:0 auto 12px;max-width:530px}.status strong{font-family:Georgia,serif;font-size:23px;color:var(--gold)}.muted{color:var(--muted);font-size:13px;line-height:1.5}.boardframe{background:#242c32;padding:8px;border:1px solid #88734e;border-radius:10px;box-shadow:0 12px 40px #0007;max-width:510px;margin:auto}.board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:#514a3e;border:1px solid #6c604c;overflow:hidden}.cell{position:relative;display:grid;place-items:center;aspect-ratio:1.12;border:0;border-radius:0;padding:0;min-width:0;overflow:hidden;isolation:isolate}.cell.light{background:#bfb299}.cell.dark{background:#a99b82}.cell.home0.light{background:#55718a}.cell.home0.dark{background:#456078}.cell.home1.light{background:#926461}.cell.home1.dark{background:#805451}.cell.wall{background:repeating-linear-gradient(0deg,#40464a 0 11px,#5d6366 12px 14px);opacity:1}.cell.wall:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 43%,#282d30 44% 48%,transparent 49% 100%);opacity:.5}.cell.door{background:#aa8848;box-shadow:inset 0 0 0 2px #e6ca82}.gate{position:absolute;color:#f8e1a3;font-size:clamp(21px,4vw,36px);line-height:1;z-index:-1}.cell.selected{box-shadow:inset 0 0 0 3px #ffe19a}.cell.legal:after{content:"";position:absolute;inset:4px;border:2px solid #fbe09b;border-radius:5px;pointer-events:none;z-index:3}.cell.inactive{filter:brightness(.72);cursor:default}.token{width:74%;height:78%;border:1px solid #92aabe;border-radius:5px;display:grid;place-items:center;color:#fff4db;box-shadow:0 3px 4px #0006,inset 0 1px 2px #fff3;font-family:Georgia,serif;font-size:clamp(17px,4vw,33px);line-height:1;font-weight:bold;text-shadow:0 1px 2px #0008;z-index:1}.p0{background:linear-gradient(145deg,#385e80,#172f49)}.p1{background:linear-gradient(145deg,#8e454e,#4b252d);border-color:#c98787}.royal{border:2px solid #f2d284;color:#f8d77f}.coordinate{position:absolute;bottom:1px;left:2px;font:8px system-ui;color:#272723;opacity:.7}.note{position:absolute;right:2px;top:2px;background:#1a222e;color:#ffe09a;padding:1px 3px;border-radius:3px;font-size:10px;z-index:4}.sidebar{display:grid;gap:14px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 5px 15px #0002}.panel#actions{display:flex;flex-direction:column;gap:10px}.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:.14em;color:#c7ac76;font-weight:700}.sectiontitle{font-family:Georgia,serif;font-size:24px;line-height:1.12}.palette{display:grid;gap:6px}.palette button{text-align:left}.reserve{font-size:19px;color:#dac394}.history{max-height:200px;overflow:auto;display:grid;gap:7px;margin-top:8px}.event{font-size:12px;color:#cdd5dc;border-bottom:1px solid #344250;padding:0 0 7px}.bottomline{max-width:510px;margin:12px auto;color:#aab8c5;font-size:12px;line-height:1.5}.overlay{position:fixed;inset:0;background:#111923;z-index:10;display:grid;place-items:center;padding:24px}.overlay[hidden]{display:none}.coverbox{max-width:420px;width:100%;text-align:center;display:grid;gap:20px}.coverbox h2{font-family:Georgia,serif;color:var(--gold);font-size:30px;margin:0}dialog{border:1px solid #6a624f;border-radius:14px;background:#1a2530;color:var(--ink);max-width:720px;width:calc(100% - 24px);max-height:90vh;padding:24px}dialog::backdrop{background:#000a}dialog h2{font-family:Georgia,serif;color:var(--gold)}dialog p{line-height:1.6;color:#c9d1da}.matrixwrap{overflow:auto}table{border-collapse:collapse;font-size:12px;width:100%;text-align:center}td,th{border:1px solid #405063;padding:7px}th{color:#d8c49c}.yes{color:#9ed1ac;background:#24453b}.no{color:#dfa4a4}.legend{display:flex;gap:10px;flex-wrap:wrap}.legend span{font-size:12px;color:#bbc4ce}footer{text-align:center;color:#8998a7;font-size:11px;padding:18px}
+@media(min-width:1000px){.boardframe{max-width:min(510px,calc((100svh - 220px)*.70));min-width:350px}.status,.bottomline{max-width:510px}}
+@media(max-width:720px){.top{padding:14px}.layout{display:flex;flex-direction:column;padding:12px;gap:12px}.arena,.sidebar{width:100%}.tools{width:100%}.tools button,.tools select{font-size:12px;padding:8px}.boardframe{max-width:420px;padding:5px}.status{max-width:420px}.token{font-size:clamp(17px,6vw,32px)}.panel{padding:14px}.palette{grid-template-columns:1fr 1fr}.sectiontitle{font-size:20px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head>
+<body><header class="top"><div class="brand"><div class="crest" aria-hidden="true">♚</div><div><h1>CORONA CEGA</h1><div class="tag">Quatre hereus · Un rei · Cap certesa</div></div></div><div class="tools"><select id="mode" aria-label="Mode de joc"><option value="bot">Contra la màquina</option><option value="local">Dos jugadors locals</option></select><select id="difficulty" aria-label="Dificultat"><option value="easy">Fàcil</option><option selected value="normal">Normal</option><option value="hard">Difícil</option></select><button id="rulesBtn">Reglament</button><button id="reset">Nova partida</button></div></header>
+<main class="layout"><section class="arena"><div class="status"><div><strong id="turn" aria-live="polite"></strong><div id="state" class="muted"></div></div><span id="counter" class="muted"></span></div><div class="boardframe"><div class="board" id="board" aria-label="Tauler de 7 columnes i 11 files"></div></div><div class="bottomline legend"><span>▧ Mur infranquejable</span><span>⌑ Porta A6 / G6</span><span>? Identitat oculta</span><span>♚ Rei</span></div></section><aside class="sidebar"><section class="panel" id="actions"></section><section class="panel"><div class="eyebrow">Crònica de la partida</div><div class="history" id="history" aria-live="polite"></div></section></aside></main>
+<footer>CORONA CEGA · Prototip 1.0 · Joc d'estratègia i deducció</footer>
+<div id="cover" class="overlay" hidden><div class="coverbox"><div class="crest">♚</div><h2>Identitats protegides</h2><p id="coverText"></p><p class="muted">Passa el dispositiu al següent jugador abans de continuar.</p><button class="primary" id="continue">Estic preparat</button></div></div>
+<dialog id="rules"><button id="closeRules" style="float:right">Tancar</button><h2>Reglament de Corona Cega</h2><p>Dos jugadors, deu fitxes cadascun: 4 Hereus, 2 Cavallers, 2 Espies, 1 Camperol i 1 Assassí. Distribució lliure a les tres files pròpies. Totes es mouen una casella ortogonal; els murs són infranquejables. Les fitxes rivals són ocultes fins a un enfrontament.</p><p><strong>Captures:</strong> la fila és l'atacant; la columna el defensor. Si l'atacant pot capturar, ocupa la casella del rival. Si no, el defensor el captura si pot. Si cap pot capturar, es mantenen a les caselles i el torn acaba. Les identitats es revelen.</p><div class="matrixwrap"><table id="matrix"></table></div><p><strong>Coronació:</strong> un cop per partida, un Hereu a la zona neutral i fora de les portes pot esdevenir Rei. Costa un torn. El rival sap que s'ha coronat un Rei, però no quin. Els Hereus coneguts poden tornar a ser incerts.</p><p><strong>Renúncia:</strong> fins a dues vegades per partida, transforma un Hereu en una peça pròpia capturada (Cavaller, Espia, Camperol o Assassí). Es consumeix una peça de la reserva i un torn; la transformació és pública. No pots renunciar a l'últim Hereu abans de coronar.</p><p><strong>Victòria:</strong> porta el Rei a A6 o G6, captura el Rei contrari o elimina tots els Hereus rivals abans de la coronació. Si no hi ha accions legals, perd el jugador de torn. Empat després de 60 torns sense captures. En mode local, es tapa el tauler entre torns. El bot decideix només amb informació visible i identitats pròpies.</p></dialog>
+<script>(function ui(E){
+ const $=id=>document.getElementById(id);
+ let g,mode="bot",level="normal",phase="setup",s=0,placements=[],pick=1,selected=-1,notes=[{},{}],covered=false,timer=null,notice="",startSide=0;
+ const name=t=>E.types[t],sym=t=>E.symbols[t];
+ const own=()=>phase==="setup"?s:g.turn;
+ const count=(arr,t)=>arr.filter(x=>x.t===t).length;
+ const button=(label,fn,cls="")=>{let b=document.createElement("button");b.textContent=label;b.className=cls;b.onclick=fn;return b};
+ const append=(el,child)=>el.appendChild(child);
+ const line=(el,txt,cls="")=>{let d=document.createElement("div");d.className=cls;d.textContent=txt;el.appendChild(d);return d};
+ function restart(){clearTimeout(timer);g=E.fresh();g.turn=startSide;phase="setup";s=0;placements=[];pick=1;selected=-1;notes=[{},{}];covered=false;notice="";render()}
+ function newMatch(){if(phase==="play"&&g.winner===null&&!confirm("Vols abandonar la partida actual?"))return;startSide=1-startSide;restart()}
+ function cover(msg){covered=true;$("coverText").textContent=msg;$("cover").hidden=false;render()}
+ function uncover(){covered=false;$("cover").hidden=true;render()}
+ function endSetup(){if(placements.length!==E.roster.length)return;E.setup(g,s,placements);placements=[];pick=1;selected=-1;
+  if(s===0&&mode==="local"){s=1;cover("Jugador granat: prepara les teves fitxes.");return}
+  if(mode==="bot")E.setup(g,1,E.auto(1));phase="play";g.turn=startSide;
+  if(mode==="local")cover("Comença el jugador "+E.side(g.turn).toLowerCase()+".");else{render();scheduleBot()}
+ }
+ function setupClick(i){if(!E.home(i,s))return;let existing=placements.findIndex(p=>p.i===i);
+  if(existing>=0){placements.splice(existing,1);render();return}
+  if(count(placements,pick)>=E.roster.filter(t=>t===pick).length)return;
+  placements.push({i,t:pick});if(count(placements,pick)>=E.roster.filter(t=>t===pick).length){let next=[1,2,3,4,5].find(t=>count(placements,t)<E.roster.filter(u=>u===t).length);if(next!==undefined)pick=next}render()
+ }
+ function scheduleBot(){clearTimeout(timer);if(mode!=="bot"||phase!=="play"||g.winner!==null||g.turn!==1)return;timer=setTimeout(()=>{let a=E.choose(g,1,level);if(a)execute(a);else render()},420)}
+ function execute(a){if(!E.play(g,a))return;selected=-1;notice="";if(g.winner!==null){render();return}if(mode==="local"){cover("Torn del jugador "+E.side(g.turn).toLowerCase()+".");return}render();scheduleBot()}
+ function click(i){if(covered||g.winner!==null)return;if(phase==="setup"){setupClick(i);return}if(mode==="bot"&&g.turn===1)return;
+  let p=g.board[i];if(p&&p.s===g.turn){selected=selected===i?-1:i;notice="";render();return}
+  let a=E.actions(g).find(a=>a.kind==="move"&&a.i===selected&&a.j===i);
+  if(a)execute(a);else{selected=-1;render()}
+ }
+ function renderBoard(){let el=$("board");el.replaceChildren();let v=phase==="setup"?s:mode==="bot"?0:g.turn;
+  let legal=phase==="play"&&!covered&&g.winner===null?E.actions(g).filter(a=>a.kind==="move"&&a.i===selected).map(a=>a.j):[];
+  for(let r=0;r<11;r++)for(let c=0;c<7;c++){
+   let i=v===1&&mode==="local"?76-(r*7+c):r*7+c,wall=E.walls.has(i),door=E.doors.includes(i);
+   let b=button("",()=>click(i),"cell "+((r+c)%2?"dark":"light"));b.dataset.index=i;b.setAttribute("aria-label",E.coord(i));if(wall)b.classList.add("wall");if(door)b.classList.add("door");if(E.home(i,0))b.classList.add("home0");if(E.home(i,1))b.classList.add("home1");if(phase==="setup"&&!E.home(i,s))b.classList.add("inactive");if(i===selected)b.classList.add("selected");if(legal.includes(i))b.classList.add("legal");if(wall)b.disabled=true;
+   if(door)line(b,"⌑","gate");if(wall)line(b,"","brick");
+   let p=covered?null:phase==="setup"?placements.find(x=>x.i===i):g.board[i];
+   if(p){let ps=phase==="setup"?s:p.s,visible=phase==="setup"||g.winner!==null||ps===v||p.known&&!p.maybe,token=document.createElement("span");token.className="token p"+ps+(visible&&p.t===0?" royal":"");
+    token.textContent=visible?sym(p.t):p.maybe?"♙?":"?";
+    token.title=visible?name(p.t):p.maybe?"Hereu o Rei":"Identitat oculta";b.setAttribute("aria-label",E.coord(i)+" "+(visible?name(p.t):"fitxa oculta"));append(b,token);
+    if(phase==="play"&&!visible&&notes[v][p.id]!==undefined)line(b,sym(notes[v][p.id]),"note");
+   }
+   if(r===10||c===0)line(b,E.coord(i),"coordinate");append(el,b);
+  }
+ }
+ function renderPanel(){let el=$("actions");el.replaceChildren();if(covered)return;
+  if(phase==="setup"){
+   line(el,"Desplegament secret","eyebrow");line(el,"Col·loca les teves 10 fitxes","sectiontitle");line(el,"Tria una categoria i toca una casella de les tres files pròpies. Toca una fitxa per retirar-la.","muted");
+   let palette=document.createElement("div");palette.className="palette";
+   for(let t=1;t<6;t++){let left=E.roster.filter(x=>x===t).length-count(placements,t),b=button(sym(t)+"  "+name(t)+"  ·  "+left,()=>{pick=t;render()},pick===t?"active":"");b.disabled=left===0;append(palette,b)}append(el,palette);
+   append(el,button("Distribució automàtica",()=>{placements=E.auto(s);render()}));append(el,button("Buidar tauler",()=>{placements=[];pick=1;render()}));let ready=button("Confirmar · "+placements.length+"/10",endSetup,"primary");ready.disabled=placements.length!==10;append(el,ready);return
+  }
+  line(el,"Tauler de comandament","eyebrow");
+  if(g.winner!==null){line(el,g.winner===-1?"Partida empatada":E.side(g.winner)+" guanya","sectiontitle");line(el,g.reason,"muted");append(el,button("Nova partida",newMatch,"primary"));return}
+  if(mode==="bot"&&g.turn===1){line(el,"El rival està pensant…","sectiontitle");return}
+  let p=g.board[selected];line(el,p&&p.s===g.turn?name(p.t)+" · "+E.coord(selected):"Selecciona una fitxa","sectiontitle");
+  line(el,"Mou una casella en creu o tria una acció disponible.","muted");
+  if(p&&p.s===g.turn){let available=E.actions(g).filter(a=>a.i===selected);
+   if(p.t===1){let crown=available.find(a=>a.kind==="crown");if(crown)append(el,button("♚  Coronar en secret",()=>{if(confirm("Coronar aquest Hereu és irreversible. Confirmar?"))execute(crown)},"primary"));
+    else line(el,g.crowned[g.turn]?"Ja has coronat un Rei.":"Coronació: només a la zona neutral, fora de les portes.","muted");
+    for(let a of available.filter(a=>a.kind==="convert"))append(el,button("Renunciar → "+name(a.t),()=>{if(confirm("L’Hereu es convertirà en "+name(a.t)+". Confirmar?"))execute(a)}));
+    line(el,"Renúncies disponibles: "+(2-g.renounced[g.turn]),"muted");
+   }
+  }
+  let pool=g.pool[g.turn];line(el,"Reserva de peces capturades","eyebrow");line(el,[2,3,4,5].map(t=>sym(t)+" "+pool[t]).join("    "),"reserve");
+  line(el,"Anotacions privades","eyebrow");
+  let enemies=g.board.map((q,i)=>({q,i})).filter(({q})=>q&&q.s!==g.turn&&(!q.known||q.maybe));
+  if(!enemies.length)line(el,"Cap identitat oculta.","muted");
+  else{let pos=document.createElement("select"),kind=document.createElement("select");for(let {q,i} of enemies){let o=document.createElement("option");o.value=q.id;o.textContent=E.coord(i);pos.append(o)}for(let t=-1;t<6;t++){let o=document.createElement("option");o.value=t;o.textContent=t<0?"Sense sospita":name(t);kind.append(o)}
+   const sync=()=>kind.value=notes[g.turn][pos.value]??-1;pos.onchange=sync;sync();kind.onchange=()=>{let t=Number(kind.value);if(t<0)delete notes[g.turn][pos.value];else notes[g.turn][pos.value]=t;renderBoard()};append(el,pos);append(el,kind)}
+ }
+ function render(){
+  $("cover").hidden=!covered;
+  $("turn").textContent=covered?"Canvi de jugador":phase==="setup"?"Preparació · "+E.side(s):g.winner!==null?(g.winner===-1?"Empat":E.side(g.winner)+" guanya"):"Torn de "+E.side(g.turn);
+  $("counter").textContent=phase==="setup"?"10 fitxes per bàndol":"Torn "+(g.round+1)+" · "+g.quiet+"/60 sense captures";
+  $("state").textContent=phase==="setup"?"Quatre hereus. Un rei. Cap certesa.":"Coronació: blau "+(g.crowned[0]?"✓":"—")+" · granat "+(g.crowned[1]?"✓":"—");
+  $("history").replaceChildren();if(covered)line($("history"),"Historial ocult durant el canvi.","muted");else if(!g.log.length)line($("history"),"Encara no hi ha moviments.","muted");else for(let msg of g.log)line($("history"),msg,"event");
+  renderBoard();renderPanel()
+ }
+ $("mode").onchange=e=>{if(phase==="play"&&g.winner===null&&!confirm("Canviar de mode reinicia la partida. Continuar?")){e.target.value=mode;return}mode=e.target.value;restart()};
+ $("difficulty").onchange=e=>{level=e.target.value};
+ $("reset").onclick=newMatch;$("continue").onclick=uncover;$("rulesBtn").onclick=()=>$("rules").showModal();$("closeRules").onclick=()=>$("rules").close();
+ const table=$("matrix");let head=document.createElement("tr");append(head,document.createElement("th"));for(let t of E.types){let th=document.createElement("th");th.textContent=t;append(head,th)}append(table,head);E.matrix.forEach((row,t)=>{let tr=document.createElement("tr");let th=document.createElement("th");th.textContent=name(t);append(tr,th);row.forEach(v=>{let td=document.createElement("td");td.textContent=v?"✓":"×";td.className=v?"yes":"no";append(tr,td)});append(table,tr)});
+ restart()
+})((function engine(){
+ const types=["Rei","Hereu","Cavaller","Espia","Camperol","Assassí"];
+ const symbols=["♚","♙","♞","◉","♟","✦"];
+ const roster=[1,1,1,1,2,2,3,3,4,5];
+ const matrix=[[0,0,1,0,0,0],[0,0,0,0,0,1],[1,1,1,1,1,1],[1,1,0,1,1,1],[1,1,0,0,1,1],[1,1,1,1,1,1]];
+ const W=7,H=11,doors=[35,41],walls=new Set([21,27,28,29,33,34,42,43,47,48,49,55]);
+ const adj=i=>[i%7>0?i-1:-1,i%7<6?i+1:-1,i>=7?i-7:-1,i<70?i+7:-1].filter(j=>j>=0&&!walls.has(j));
+ const home=(i,s)=>s===0?i>=56:i<21;
+ const neutral=i=>i>=21&&i<56&&!walls.has(i)&&!doors.includes(i);
+ const side=s=>s===0?"Blau":"Granat";
+ const coord=i=>"ABCDEFG"[i%7]+(11-Math.floor(i/7));
+ const dist=(a,b)=>Math.abs(a%7-b%7)+Math.abs(Math.floor(a/7)-Math.floor(b/7));
+ const distance=Array.from({length:77},(_,i)=>{let d=Array(77).fill(99),q=[i];d[i]=0;for(let k=0;k<q.length;k++)for(let j of adj(q[k]))if(d[j]===99){d[j]=d[q[k]]+1;q.push(j)}return Math.min(...doors.map(j=>d[j]))});
+ function fresh(){return {board:Array(77).fill(null),turn:0,round:0,quiet:0,crowned:[false,false],renounced:[0,0],pool:[Array(6).fill(0),Array(6).fill(0)],winner:null,reason:"",log:[]}}
+ function piece(s,t,id){return {s,t,id,known:false,maybe:false}}
+ function setup(g,s,positions){positions.forEach((v,k)=>{g.board[v.i]=piece(s,v.t,s+"-"+k)})}
+ function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+ function auto(s){let squares=shuffle(Array.from({length:77},(_,i)=>i).filter(i=>home(i,s)));return roster.map((t,k)=>({t,i:squares[k]}))}
+ function actions(g,s=g.turn){if(g.winner!==null)return [];let out=[];let heirs=g.board.filter(p=>p&&p.s===s&&p.t===1).length;
+  g.board.forEach((p,i)=>{if(!p||p.s!==s)return;for(let j of adj(i)){let target=g.board[j];if(!target||target.s!==s&&p.t!==0||target&&target.s!==s&&p.t===0)out.push({kind:"move",i,j})}
+   if(p.t===1){if(!g.crowned[s]&&neutral(i))out.push({kind:"crown",i});
+    if(g.renounced[s]<2&&(g.crowned[s]||heirs>1))for(let t=2;t<6;t++)if(g.pool[s][t]>0)out.push({kind:"convert",i,t})}
+  });return out
+ }
+ function finish(g,s,reason){g.winner=s;g.reason=reason}
+ function play(g,a){
+  if(!actions(g).some(b=>b.kind===a.kind&&b.i===a.i&&b.j===a.j&&b.t===a.t))return false;
+  let s=g.turn,p=g.board[a.i],msg="",capture=false;
+  const remove=i=>{let q=g.board[i];g.pool[q.s][q.t]++;g.board[i]=null;capture=true;if(q.t===0)finish(g,1-q.s,"El Rei rival ha estat capturat.")};
+  if(a.kind==="crown"){g.crowned[s]=true;for(let q of g.board)if(q&&q.s===s&&q.known&&q.t===1)q.maybe=true;p.maybe=p.known;p.t=0;msg=side(s)+" ha coronat un Rei en secret."}
+  if(a.kind==="convert"){g.pool[s][a.t]--;g.renounced[s]++;p.t=a.t;p.known=true;p.maybe=false;msg=side(s)+": "+coord(a.i)+" renuncia i es converteix en "+types[a.t]+"."}
+  if(a.kind==="move"){let q=g.board[a.j];msg=side(s)+": "+coord(a.i)+" → "+coord(a.j);
+   if(!q){g.board[a.j]=p;g.board[a.i]=null}
+   else{p.known=q.known=true;p.maybe=q.maybe=false;msg+=" · "+types[p.t]+" contra "+types[q.t]+". ";
+    if(matrix[p.t][q.t]){msg+=types[q.t]+" capturat.";remove(a.j);g.board[a.j]=p;g.board[a.i]=null}
+    else if(matrix[q.t][p.t]){msg+=types[p.t]+" capturat.";remove(a.i)}
+    else msg+="Sense captura.";
+   }
+   if(g.winner===null&&g.board[a.j]===p&&p.t===0&&doors.includes(a.j))finish(g,s,"El Rei ha arribat a una porta.")
+  }
+  g.log.unshift(msg);g.round++;g.quiet=capture?0:g.quiet+1;
+  if(g.winner===null){for(let k=0;k<2;k++)if(!g.crowned[k]&&!g.board.some(q=>q&&q.s===k&&q.t===1))finish(g,1-k,"El rival ja no té cap Hereu.")}
+  if(g.winner===null&&g.quiet>=60)finish(g,-1,"60 torns consecutius sense captures.");
+  g.turn=1-s;if(g.winner===null&&!actions(g).length)finish(g,s,"El rival no té accions legals.");return true
+ }
+ // The computer receives only the public view and its own identities.
+ function view(g,s){return {...g,board:g.board.map(p=>!p?null:p.s===s?{...p}:({s:p.s,id:p.id,known:p.known,maybe:p.maybe,t:p.known&&!p.maybe?p.t:null})),pool:g.pool.map(a=>a.slice()),crowned:g.crowned.slice(),renounced:g.renounced.slice()}}
+ function choose(g,s,level){
+  let v=view(g,s),moves=actions(v,s);if(!moves.length)return null;
+  let weights=[v.crowned[1-s]?1:0,4,2,2,1,1],value=[35,5,8,4,3,7];
+  const possible=q=>q.t!==null?[[q.t,1]]:q.maybe?[[0,0.3],[1,0.7]]:weights.map((w,t)=>[t,w/weights.reduce((a,b)=>a+b,0)]).filter(x=>x[1]);
+  const risk=(i,t)=>adj(i).reduce((sum,j)=>{let q=v.board[j];return sum+(q&&q.s!==s?possible(q).reduce((z,[u,w])=>z+w*matrix[u][t],0):0)},0);
+  const ownKing=v.board.findIndex(p=>p&&p.s===s&&p.t===0);
+  const enemyKnownKing=v.board.findIndex(p=>p&&p.s!==s&&p.t===0);
+  let score=a=>{let p=v.board[a.i],t=p.t,base=0;
+   if(a.kind==="crown")return 11-distance[a.i]*1.4-risk(a.i,0)*19+(v.board.filter(q=>q&&q.s===s&&q.t===1).length===1?6:0);
+   if(a.kind==="convert")return (a.t===2?5:a.t===5?4:1)-risk(a.i,a.t)*3+(v.crowned[s]?2:-1);
+   let q=v.board[a.j],progress=distance[a.i]-distance[a.j];
+   if(t===0&&doors.includes(a.j)&&(!q||q.t===2))return 1000;
+   if(q){base+=possible(q).reduce((z,[u,w])=>z+w*(matrix[t][u]?(u===0?90:value[u]+2):matrix[u][t]?-(t===0?100:value[t]+2):0.7),0)}
+   else base+=(t===0?7:t===1&&!v.crowned[s]?2.1:0.9)*progress;
+   if(!q)base+=(risk(a.i,t)-risk(a.j,t))*(t===0?20:2.2);
+   if(t!==0&&enemyKnownKing>=0)base+=(dist(a.i,enemyKnownKing)-dist(a.j,enemyKnownKing))*2;
+   if(t!==0&&ownKing>=0&&matrix[t][2])base+=(dist(a.i,ownKing)-dist(a.j,ownKing))*.35;
+   if(!q&&doors.includes(a.j)&&t!==0)base-=1.5;
+   if(!q&&t!==0)base+=(3-Math.abs(a.j%7-3))*.05;
+   return base
+  };
+  if(level==="easy"&&Math.random()<.25)return moves[Math.floor(Math.random()*moves.length)];
+  let noise=level==="easy"?5:level==="hard"?.35:1.6;
+  return moves.map(a=>({a,n:score(a)+Math.random()*noise})).sort((a,b)=>b.n-a.n)[0].a
+ }
+ return {types,symbols,roster,matrix,W,H,doors,walls,adj,home,neutral,side,coord,fresh,piece,setup,auto,actions,play,view,choose}
+})());</script></body></html>
