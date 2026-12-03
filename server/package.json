@@ -1,0 +1,14 @@
+{
+  "name": "corona-cega-online",
+  "version": "1.5.0",
+  "private": true,
+  "scripts": {
+    "start": "node index.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
