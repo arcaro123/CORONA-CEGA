@@ -4,7 +4,7 @@
 
 [Jugar](https://arcaro123.github.io/CORONA-CEGA/)
 
-## Versió 1.4
+## Versió 1.5
 
 - Tauler neutre de 9 × 13, portes A7 i I7, murs simètrics.
 - 14 fitxes per jugador: 4 Hereus, 3 Cavallers, 2 Espies, 4 Camperols i 1 Assassí.
@@ -19,3 +19,28 @@
 Web estàtica sense dependències. GitHub Pages: branca `main`, carpeta `/(root)`.
 
 Pendent d'equilibratge amb jugadors humans.
+
+## Novetats 1.5
+
+- IA amb memòria i deducció de categories compatibles amb els moviments observats. Les transformacions secretes tornen a introduir incertesa. Defensa de portes reforçada; encara és una IA heurística.
+- Tutorial interactiu d'11 exercicis.
+- Repeticions de fins a 20 partides completades al navegador, amb totes les identitats visibles només en les partides acabades.
+- Entrenador: compara una decisió real amb una alternativa heurística calculada amb la informació disponible en aquell moment; permet provar l'alternativa i una resposta del bot.
+- Estadístiques locals de resultats, captures i condicions de finalització. Animacions de desplaçament, revelació i coronació.
+- Client de multijugador amb sales privades i cua competitiva; servidor WebSocket autoritatiu amb Elo provisional en memòria. No cal compte ni hi ha xat. Les sales i l'Elo es perden en reiniciar el servidor. No hi ha reconnexió ni classificació persistent de moment.
+
+## Activar multijugador per Internet
+
+GitHub Pages només serveix la web estàtica. Per activar el multijugador cal allotjar el servidor Node.js en un servei que admeti WebSocket segur (WSS). El repositori no desplega automàticament cap servei extern.
+
+Des de l'arrel del repositori:
+
+```sh
+cd server
+npm install
+npm start
+````
+
+El servidor escolta al port 8080 (o el valor de PORT). Per desplegar-lo, usa el repositori complet com a arrel, ordre de compilació `cd server && npm install`, ordre d'inici `node server/index.js` i comprovació de salut `/`. Configura HTTPS/WSS al servei d'allotjament. Obre el joc, selecciona En línia, introdueix l'adreça wss:// del servidor i crea una sala, entra amb un codi o busca rival a la cua.
+
+Proves efectuades: motor i deducció, tutorial, arxiu i reconstrucció de partides, entrenador i estadístiques amb DOM simulat; protocol del servidor amb clients simulats. Pendent de prova visual real i connexió WSS en un servidor desplegat.
