@@ -39,8 +39,16 @@ Des de l'arrel del repositori:
 cd server
 npm install
 npm start
-````
+```
 
 El servidor escolta al port 8080 (o el valor de PORT). Per desplegar-lo, usa el repositori complet com a arrel, ordre de compilació `cd server && npm install`, ordre d'inici `node server/index.js` i comprovació de salut `/`. Configura HTTPS/WSS al servei d'allotjament. Obre el joc, selecciona En línia, introdueix l'adreça wss:// del servidor i crea una sala, entra amb un codi o busca rival a la cua.
 
 Proves efectuades: motor i deducció, tutorial, arxiu i reconstrucció de partides, entrenador i estadístiques amb DOM simulat; protocol del servidor amb clients simulats. Pendent de prova visual real i connexió WSS en un servidor desplegat.
+
+## Desplegament simplificat
+
+[Desplegar a Render](https://render.com/deploy?repo=https://github.com/arcaro123/CORONA-CEGA)
+
+El fitxer `render.yaml` configura un servei web de prova gratuït a Frankfurt. L'allotjament requereix un compte que compleixi els requisits del proveïdor i l'aprovació del responsable del compte. Després del desplegament, obre l'adreça HTTPS que indiqui el servei: serveix el joc complet i connecta automàticament al WebSocket `/ws`. La web de GitHub Pages continua disponible; des d'allà també pots introduir l'adreça HTTPS del servei al vestíbul (es converteix a WSS automàticament). La salut del servei es comprova a `/health`. No hi ha xat, i no cal compartir dades personals per jugar en una sala privada.
+
+El pla gratuït pot suspendre el servei quan no hi ha trànsit i no ofereix persistència de les sales ni de l'Elo. No és un servei de producció garantit.
