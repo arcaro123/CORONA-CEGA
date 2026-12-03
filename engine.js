@@ -11,7 +11,7 @@ function engine(){
  function rays(board,i,dirs,limit){let result=[];for(let [dx,dy] of dirs)for(let n=1;n<=limit;n++){let x=i%W+dx*n,y=Math.floor(i/W)+dy*n;if(x<0||x>=W||y<0||y>=H)break;let j=y*W+x;if(walls.has(j))break;result.push(j);if(board[j])break}return result}
  function destinations(board,i,t){if(t===3)return [...rays(board,i,orth,2),...rays(board,i,diag,1)];return rays(board,i,t===2?diag:t===4||t===5?[...orth,...diag]:orth,1)}
  function adj(i){return rays([],i,orth,1)}
- function fresh(){return {board:Array(W*H).fill(null),turn:0,round:0,quiet:0,crowned:[false,false],renounced:[0,0],pool:[Array(6).fill(0),Array(6).fill(0)],winner:null,reason:"",log:[],dead:[Array(6).fill(0),Array(6).fill(0)],reveal:null}}
+ function fresh(){return {rules:2,board:Array(W*H).fill(null),turn:0,round:0,quiet:0,crowned:[false,false],renounced:[0,0],pool:[Array(6).fill(0),Array(6).fill(0)],winner:null,reason:"",log:[],dead:[Array(6).fill(0),Array(6).fill(0)],reveal:null}}
  function piece(s,t,id){return {s,t,id,known:false,maybe:false,possible:[1,2,3,4,5]}}
  function setup(g,s,positions){if(positions.length!==roster.length||new Set(positions.map(v=>v.i)).size!==roster.length||positions.some(v=>!home(v.i,s)))throw Error("Desplegament invàlid");let left=roster.slice();for(let v of positions){let k=left.indexOf(v.t);if(k<0)throw Error("Categoria invàlida");left.splice(k,1)}if(left.length)throw Error("Falten fitxes");positions.forEach((v,k)=>g.board[v.i]=piece(s,v.t,s+"-"+k))}
  function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -34,8 +34,8 @@ function engine(){
    if(!q){g.board[a.j]=p;g.board[a.i]=null}
    else{p.known=q.known=true;p.maybe=q.maybe=false;p.possible=[p.t];q.possible=[q.t];g.reveal={kind:"combat",a:{...p,i:a.i},b:{...q,i:a.j},result:""};msg+=" · ";
     if(matrix[p.t][q.t]){msg+=types[q.t]+" capturat ("+side(q.s)+").";g.reveal.result="Guanya l’atacant. "+types[q.t]+" capturat.";remove(a.j);g.board[a.j]=p;g.board[a.i]=null}
-    else if(matrix[q.t][p.t]){msg+=types[p.t]+" capturat ("+side(p.s)+").";g.reveal.result="Guanya el defensor. "+types[p.t]+" capturat.";remove(a.i)}
-    else {msg+="Sense captura.";g.reveal.result="Cap captura. Les dues fitxes es mantenen a les seves caselles.";}
+    else if(g.rules===1&&matrix[q.t][p.t]){msg+=types[p.t]+" capturat ("+side(p.s)+").";g.reveal.result="Guanya el defensor. "+types[p.t]+" capturat.";remove(a.i)}
+    else {msg+="Sense captura.";g.reveal.result="L’atacant no pot capturar aquesta fitxa. Totes dues sobreviuen a les seves caselles i tornen a quedar ocultes. El torn passa al rival.";}
    }
    if(g.winner===null&&g.board[a.j]===p&&p.t===0&&doors.includes(a.j))finish(g,s,"El Rei ha arribat a una porta.")
   }
@@ -56,7 +56,7 @@ function engine(){
    if(a.kind==="convert")return 4+(a.t===5?2:0)-risk(a.i,a.t)*3;
    let q=v.board[a.j],progress=distance[a.i]-distance[a.j];
    if(t===0&&doors.includes(a.j)&&(!q||q.t===2))return 1000;
-   let base=q?possible(q).reduce((z,[u,w])=>z+w*(matrix[t][u]?(u===0?90:value[u]+2):matrix[u][t]?-(t===0?100:value[t]+2):-.8),0):(t===0?8:t===1&&!v.crowned[s]?2.5:1.1)*progress;
+   let base=q?possible(q).reduce((z,[u,w])=>z+w*(matrix[t][u]?(u===0?90:value[u]+2):g.rules===1?(matrix[u][t]?-(t===0?100:value[t]+2):-.8):((q.t===null?1.8:-4)-(matrix[u][t]&&destinations(v.board,a.j,u).includes(a.i)?(t===0?95:value[t]+3):0))),0):(t===0?8:t===1&&!v.crowned[s]?2.5:1.1)*progress;
    if(!q)base+=(risk(a.i,t)-risk(a.j,t,a.i))*(t===0?25:2.5);
    if(!q&&t!==0){let enemyPressure=v.board.reduce((z,e,k)=>z+(e&&e.s!==s?possible(e).reduce((a,[u,w])=>a+(u===0?w*Math.max(0,6-distance[k]):0),0):0),0);
     if(v.crowned[1-s]&&distance[a.j]<=1&&matrix[t][0])base+=Math.min(10,enemyPressure*2);
