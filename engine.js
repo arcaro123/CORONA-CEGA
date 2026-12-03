@@ -67,6 +67,112 @@ function engine(){
   };return moves.map(a=>({a,n:score(a)})).sort((a,b)=>b.n-a.n)
  }
  function choose(g,s,level){let ranked=rank(g,s);if(!ranked.length)return null;if(level==="easy"&&Math.random()<.25)return ranked[Math.floor(Math.random()*ranked.length)].a;let noise=level==="easy"?5:level==="hard"?.35:1.6;return ranked.map(x=>({...x,n:x.n+Math.random()*noise})).sort((a,b)=>b.n-a.n)[0].a}
- return {types,symbols,roster,matrix,W,H,doors,walls,adj,home,neutral,side,coord,fresh,piece,setup,auto,actions,play,view,choose,rank,destinations}
+function strategic(){
+ // Belief samples use only public captures, transformations, movement constraints and observations.
+ const countTypes=arr=>{let c=Array(6).fill(0);for(let t of arr)c[t]++;return c};
+ const baseCounts=countTypes(roster),val=[150,12,16,11,8,21];
+ const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
+ const entry=doors.map(d=>adj(d)[0]);
+ const graph=Array.from({length:6},(_,t)=>Array.from({length:W*H},(_,i)=>walls.has(i)?[]:destinations([],i,t)));
+ const paths=Array.from({length:6},(_,t)=>entry.map(target=>{let d=Array(W*H).fill(30),q=[target];d[target]=0;for(let i=0;i<q.length;i++)for(let j of graph[t][q[i]])if(d[j]===30){d[j]=d[q[i]]+1;q.push(j)}return d}));
+ const kingRoute=i=>distance[i];
+ function candidateCounts(v,s){let dead=v.dead[s],n=v.renounced[s],out=[];function go(t,left,extra){if(t===6){if(left)return;let c=baseCounts.map((x,k)=>x-dead[k]+extra[k]);c[0]+=(v.crowned[s]?1:0);c[1]-=n+(v.crowned[s]?1:0);if(c.every(x=>x>=0))out.push(c);return}for(let k=0;k<=Math.min(left,dead[t]);k++){extra[t]=k;go(t+1,left-k,extra)}}go(2,n,Array(6).fill(0));return out}
+ function sample(v,s){
+  let enemy=1-s,b=v.board.map(p=>p?{...p,possible:p.possible?.slice()||[0,1,2,3,4,5]}:null),items=[];
+  b.forEach((p,i)=>{if(p&&p.s===enemy){let cand=p.t!==null?[p.t]:p.possible.filter(t=>t!==0||v.crowned[enemy]);items.push({i,cand})}});
+  items.sort((a,b)=>a.cand.length-b.cand.length||Math.random()-.5);
+  for(let counts of shuffle(candidateCounts(v,enemy))){
+   if(counts.reduce((a,b)=>a+b,0)!==items.length)continue;
+   let c=counts.slice(),memo=new Set(),chosen=[],nodes=0;
+   function assign(k){if(k===items.length)return true;if(++nodes>2500)return false;let key=k+":"+c.join("");if(memo.has(key))return false;
+    let ts=items[k].cand.filter(t=>c[t]>0).map(t=>({t,score:Math.random()*c[t]})).sort((a,b)=>b.score-a.score);
+    for(let {t} of ts){c[t]--;chosen[k]=t;if(assign(k+1))return true;c[t]++}memo.add(key);return false}
+   if(assign(0)){items.forEach((x,k)=>b[x.i].t=chosen[k]);let pool=v.pool.map(a=>a.slice());for(let t=2;t<6;t++)pool[enemy][t]=Math.max(0,v.dead[enemy][t]-(counts[t]-baseCounts[t]+v.dead[enemy][t]));return {...v,board:b,pool,crowned:v.crowned.slice(),renounced:v.renounced.slice(),winner:null}}
+  }
+  // Old archives or incomplete evidence: use candidate identities, never hidden truth.
+  let kingAssigned=items.some(x=>x.cand.length===1&&x.cand[0]===0);
+  for(let {i,cand} of items){let choices=cand.filter(t=>t!==0||!kingAssigned);if(!choices.length)choices=cand.length?cand:[1,2,3,4,5];let t=choices[Math.floor(Math.random()*choices.length)];b[i].t=t;if(t===0)kingAssigned=true}
+  return {...v,board:b,pool:v.pool.map(a=>a.slice()),crowned:v.crowned.slice(),renounced:v.renounced.slice(),winner:null}
+ }
+ function advance(g,a){let b=g.board.slice(),p=b[a.i],s=g.turn,q=b[a.j],win=null,cap=false,crowned=g.crowned.slice(),renounced=g.renounced.slice(),pool=g.pool.map(a=>a.slice());let t=p.t;
+  if(a.kind==="move"){if(!q||matrix[t][q.t]){b[a.j]=p;b[a.i]=null;if(q){cap=true;pool[q.s][q.t]++;if(q.t===0)win=s}if(t===0&&doors.includes(a.j))win=s}else if(g.rules===1&&matrix[q.t][t]){b[a.i]=null;pool[s][t]++;cap=true;if(t===0)win=1-s}}
+  else if(a.kind==="crown"){b[a.i]={...p,t:0};crowned[s]=true}
+  else if(a.kind==="convert"){b[a.i]={...p,t:a.t};pool[s][a.t]--;renounced[s]++}
+  if(win===null)for(let k=0;k<2;k++)if(!crowned[k]&&!b.some(p=>p&&p.s===k&&p.t===1))win=1-k;
+  let quiet=cap?0:g.quiet+1;if(win===null&&quiet>=60)win=-1;
+  return {...g,board:b,turn:1-s,crowned,renounced,pool,quiet,winner:win}
+ }
+ function evaluate(g,s){
+  if(g.winner!==null)return g.winner===-1?0:g.winner===s?10000:-10000;
+  let b=g.board,score=[0,0],bestHeir=[30,30],king=[-1,-1],threat=[0,0],royalThreat=[0,0],gateCover=[[0,0],[0,0]],gateNear=[[30,30],[30,30]],nHeir=[0,0],nearHeirs=[[30,30],[30,30]];
+  for(let i=0;i<b.length;i++){let p=b[i];if(!p)continue;let k=p.s,t=p.t,reach=destinations(b,i,t);score[k]+=val[t];let row=Math.floor(i/W),central=Math.max(0,6-Math.abs(row-6));
+   if(t===0)king[k]=i;
+   if(t===1){nHeir[k]++;bestHeir[k]=Math.min(bestHeir[k],kingRoute(i));for(let j=0;j<2;j++)nearHeirs[k][j]=Math.min(nearHeirs[k][j],paths[1][j][i]+1)}
+   if(t!==0&&t!==1){score[k]+=central*(t===2||t===5?.56:.4)+reach.length*.10;
+    for(let j=0;j<2;j++){let d=paths[t][j][i];if(matrix[t][0]){gateNear[k][j]=Math.min(gateNear[k][j],d);if(reach.includes(entry[j]))gateCover[k][j]+=1}
+     if(i===doors[j]&&!matrix[0][t])gateCover[k][j]+=1.25;
+     if(i===entry[j]&&!matrix[0][t])gateCover[k][j]+=.65;
+    }}
+   for(let j of reach){let q=b[j];if(q&&q.s!==k&&matrix[t][q.t]){let value=val[q.t];if(q.t===0)royalThreat[k]++;else threat[k]=Math.max(threat[k],value);score[k]+=q.t===0?8:Math.min(2.2,value*.10)}}
+  }
+  for(let k=0;k<2;k++){let enemy=1-k;
+   if(king[k]>=0){let i=king[k],d=kingRoute(i);score[k]+=30-3.1*d;let legal=destinations(b,i,0).filter(j=>!b[j]||b[j].s!==k&&matrix[0][b[j].t]);score[k]+=legal.length*.5;
+    if(legal.some(j=>doors.includes(j)))score[k]+=g.turn===k?170:36;
+    if(royalThreat[enemy])score[k]-=g.turn===enemy?450:24;
+    for(let j=0;j<2;j++){let door=b[doors[j]],approach=b[entry[j]];if(door&&door.s===enemy&&!matrix[0][door.t])score[k]-=paths[0][j][i]<4?9:3;if(approach&&approach.s===enemy&&!matrix[0][approach.t])score[k]-=paths[0][j][i]<4?6:2}
+   }else{score[k]+=Math.max(0,11-bestHeir[k])*1.15+Math.min(nHeir[k],3)*.65}
+   for(let j=0;j<2;j++){let pressure=king[enemy]>=0?clamp(1.7-paths[0][j][king[enemy]]*.16,.3,1.7):clamp(1.1-nearHeirs[enemy][j]*.07,.35,1);
+    score[k]+=pressure*(Math.max(0,7-gateNear[k][j])*1.85+Math.min(2,gateCover[k][j])*3.6)}
+   score[k]+=(g.turn===k?.55:.12)*threat[k];
+   if(royalThreat[k]&&g.turn===k)score[k]+=180;
+  }
+  return score[s]-score[1-s];
+ }
+ function key(a){return a.kind+":"+a.i+":"+a.j+":"+a.t}
+ function quick(g,a){
+  let p=g.board[a.i],t=p.t,s=g.turn,q=g.board[a.j];if(a.kind==="inspect")return -2;if(a.kind==="convert")return val[a.t]-val[1]+1;if(a.kind==="crown")return 8-kingRoute(a.i);
+  if(q&&matrix[t][q.t])return q.t===0?10000:25+val[q.t];if(q)return -12;
+  if(t===0&&doors.includes(a.j))return 10000;
+  let d=kingRoute(a.i)-kingRoute(a.j),score=d*(t===0?6:t===1?2:1);
+  if(t===2||t===5){for(let j=0;j<2;j++)score+=(paths[t][j][a.i]-paths[t][j][a.j])*1.4;
+   if(g.crowned[1-s]){let k=g.board.findIndex(p=>p&&p.s!==s&&p.t===0);if(k>=0){score+=(dist(a.i,k)-dist(a.j,k))*2;if(destinations(g.board,a.j,t).includes(k))score+=35}}}
+  if(t!==0&&doors.includes(a.j)&&!matrix[0][t])score+=5;
+  return score;
+ }
+ function continuation(g,s,depth){if(g.winner!==null||depth===0)return evaluate(g,s);let list=actions(g);if(!list.length)return g.turn===s?-10000:10000;
+  let maximize=g.turn===s,top=list.map(a=>({a,n:quick(g,a)})).sort((a,b)=>b.n-a.n).slice(0,depth===2?4:3);let best=maximize?-Infinity:Infinity;
+  for(let {a} of top){let n=continuation(advance(g,a),s,depth-1);best=maximize?Math.max(best,n):Math.min(best,n)}
+  return best;
+ }
+ function strategyRank(g,s,level="hard"){
+  let v=view(g,s),list=actions(v,s);if(!list.length)return [];
+  let ns=level==="hard"?3:level==="normal"?2:1,scenes=Array.from({length:ns},()=>sample(v,s)),origin=scenes.map(z=>evaluate(z,s));
+  const information=a=>{let q=v.board[a.j];if(!q||q.s===s||q.t!==null)return 0;let n=q.possible?.length||3;return Math.log2(n)*(a.kind==="inspect"?1.65:1.0)};
+  const repetition=a=>{if(a.kind!=="move")return 0;let text=side(s)+": "+coord(a.i)+" → "+coord(a.j),reverse=side(s)+": "+coord(a.j)+" → "+coord(a.i);return (g.log||[]).slice(0,12).reduce((n,m)=>n+(m.startsWith(text)?1.2:m.startsWith(reverse)?.65:0),0)};
+  let ranked=list.map(a=>{let values=scenes.map((z,k)=>evaluate(advance(z,a),s)-origin[k]),avg=values.reduce((a,b)=>a+b,0)/ns,low=Math.min(...values);let info=information(a),penalty=repetition(a);
+   return {a,n:avg*.8+low*.2+info-penalty,info,penalty,immediate:values.every(x=>x>8000)}});
+  ranked.sort((a,b)=>b.n-a.n);
+  if(level==="hard"&&!ranked[0].immediate){let top=ranked.slice(0,7),floor=ranked[7]?.n??-Infinity;
+   for(let item of top){let vals=scenes.map((z,k)=>continuation(advance(z,item.a),s,2)-origin[k]);let avg=vals.reduce((a,b)=>a+b,0)/ns;let low=Math.min(...vals);let look=.78*avg+.22*low;item.n=.28*item.n+.72*look+item.info*.6-item.penalty*.5;item.searched=true}
+   // Compare actions at the same horizon: non-finalists remain ranked below finalists.
+   let min=Math.min(...top.map(x=>x.n));for(let item of ranked.slice(7))item.n=Math.min(item.n,min-.01-(floor-item.n)*.02);
+   ranked.sort((a,b)=>b.n-a.n);
+  }
+  return ranked;
+ }
+ function strategyChoose(g,s,level){let r=strategyRank(g,s,level);if(!r.length)return null;if(r[0].immediate)return r[0].a;if(level==="easy"&&Math.random()<.30)return r[Math.floor(Math.random()*r.length)].a;let noise=level==="easy"?4:level==="normal"?1.1:.08;return r.map(x=>({a:x.a,n:x.n+Math.random()*noise})).sort((a,b)=>b.n-a.n)[0].a}
+ function formation(s,level="hard"){if(level==="easy")return auto(s);let cols=shuffle([0,1,2,3,4,5,6,7,8]),front=s===0?10:2,mid=s===0?11:1,back=s===0?12:0,placements=[],used=new Set();
+  function add(t,r,c){let i=r*W+c;if(used.has(i))return false;used.add(i);placements.push({t,i});return true}
+  let mirrored=Math.random()<.5,flank=mirrored?[1,7]:[7,1];add(2,front,flank[0]);add(2,front,flank[1]);add(5,front,4);add(3,front,mirrored?2:6);add(3,mid,mirrored?6:2);add(2,mid,4);
+  for(let c of shuffle([2,3,5,6])){if(placements.filter(p=>p.t===1).length>=4)break;add(1,front,c);if(placements.filter(p=>p.t===1).length<4&&Math.random()<.6)add(1,mid,c)}
+  while(placements.filter(p=>p.t===1).length<4){for(let c of cols){if(add(1,mid,c))break}}
+  let left=roster.slice();for(let p of placements)left.splice(left.indexOf(p.t),1);
+  for(let t of left){let cells=shuffle([front,mid,back].flatMap(r=>cols.map(c=>r*W+c))).filter(i=>!used.has(i));let i=cells[0];add(t,Math.floor(i/W),i%W)}
+  return placements;
+ }
+ return {rank:strategyRank,choose:strategyChoose,formation,sample,advance,evaluate};
+}
+ const ai=strategic();
+ return {types,symbols,roster,matrix,W,H,doors,walls,adj,home,neutral,side,coord,fresh,piece,setup,auto,actions,play,view,choose:ai.choose,rank:ai.rank,formation:ai.formation,destinations}
 }
 if(typeof module!=="undefined")module.exports=engine;
