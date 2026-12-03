@@ -4,13 +4,13 @@
 
 [Jugar](https://arcaro123.github.io/CORONA-CEGA/)
 
-## Versió 1.5
+## Versió 1.6
 
 - Tauler neutre de 9 × 13, portes A7 i I7, murs simètrics.
 - 14 fitxes per jugador: 4 Hereus, 3 Cavallers, 2 Espies, 4 Camperols i 1 Assassí.
 - Desplegament lliure de les 14 fitxes a les tres files pròpies (27 caselles). No hi ha reserva inicial.
 - Rei i Hereu: una casella ortogonal. Cavaller: una casella diagonal; no captura Hereus. Camperol: una casella en qualsevol direcció, incloses les diagonals. Assassí: una casella en qualsevol direcció. Espia: una casella en qualsevol direcció o dues ortogonals sense saltar; pot revelar la primera peça enemiga en línia recta, sense travessar murs ni fitxes, gastant un torn i revelant-se.
-- Les captures segueixen la matriu del reglament integrat. L'atacant té prioritat. L'Espia no pot capturar Reis ni Hereus; el Camperol pot capturar Hereus però no Reis. En els enfrontaments i les inspeccions, les identitats es mostren temporalment; les peces supervivents tornen a quedar ocultes. Les capturades queden registrades.
+- Les captures segueixen la matriu del reglament integrat. Només la fitxa que té el torn pot capturar. Si no pot capturar l'objectiu, totes dues sobreviuen a les seves caselles i el torn acaba. El defensor pot contraatacar al torn següent si el moviment i la matriu ho permeten. L'Espia no pot capturar Reis ni Hereus; el Camperol pot capturar Hereus però no Reis. En els enfrontaments i les inspeccions, les identitats es mostren temporalment; les peces supervivents tornen a quedar ocultes. Les capturades queden registrades.
 - Coronació secreta d'un Hereu a la zona neutral, fora de tota la fila central 7, una vegada per partida.
 - Fins a dues renúncies per convertir un Hereu en una categoria pròpia capturada, consumint una unitat de la reserva de captures. La renúncia és secreta: només s'anuncia que ha tingut lloc. No es pot renunciar a l'últim Hereu abans de coronar.
 - Victòria per fugida del Rei, captura del Rei rival o eliminació de tots els Hereus rivals abans de coronar. Empat després de 60 torns sense captures.
@@ -58,3 +58,7 @@ El pla gratuït pot suspendre el servei quan no hi ha trànsit i no ofereix pers
 Amb Node.js instal·lat, inicia el servidor local des de la carpeta del repositori (`cd server`, `npm install`, `npm start`). En el mateix ordinador obre `http://localhost:8080`. Per provar amb un altre dispositiu a la mateixa xarxa privada, obre al navegador l'adreça IP local de l'ordinador que executa el servidor, seguida de `:8080`. No cal obrir ports al router ni exposar el servidor a Internet. El mode en línia detecta el servidor i les sales es comparteixen per codi. La connexió HTTP local és només per a proves en una xarxa privada de confiança; per Internet utilitza HTTPS/WSS.
 
 Prova addicional: rutes HTTP i partida privada completa amb dos clients simulats, validació de torns, ocultació d'identitats i confirmació de revelacions.
+
+## Novetat 1.6
+
+Les captures fallides revelen temporalment les identitats però no eliminen l'atacant. La IA i el tutorial segueixen la nova regla. Les repeticions antigues conserven el reglament de la partida original.
