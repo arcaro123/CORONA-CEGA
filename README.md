@@ -4,7 +4,7 @@
 
 [Jugar](https://arcaro123.github.io/CORONA-CEGA/)
 
-## Versió 1.6
+## Versió 1.7
 
 - Tauler neutre de 9 × 13, portes A7 i I7, murs simètrics.
 - 14 fitxes per jugador: 4 Hereus, 3 Cavallers, 2 Espies, 4 Camperols i 1 Assassí.
@@ -62,3 +62,7 @@ Prova addicional: rutes HTTP i partida privada completa amb dos clients simulats
 ## Novetat 1.6
 
 Les captures fallides revelen temporalment les identitats però no eliminen l'atacant. La IA i el tutorial segueixen la nova regla. Les repeticions antigues conserven el reglament de la partida original.
+
+## Novetats 1.7
+
+Redisseny visual de la cort reial: tauler neutre, fitxes amb revers uniforme, panell de bàndols i progrés, controls compactes i vestíbul multijugador integrat amb codi de sala destacat. Sense canvis al motor ni a les regles. Proves de transicions amb DOM i connexió simulats; pendent de revisió visual en navegador real.
