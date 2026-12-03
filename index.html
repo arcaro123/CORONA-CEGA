@@ -37,28 +37,29 @@
 @media(max-width:720px){.boardframe{max-width:500px}.token{font-size:clamp(15px,4.7vw,29px)}}
 
 .extra-dialog{max-width:680px}.close-extra{float:right}.extra-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}.review-board{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:1px;background:#514a3e;max-width:360px;margin:12px auto;border:1px solid #6c604c}.review-cell{aspect-ratio:1.12;padding:0;border:0;border-radius:0;display:grid;place-items:center;position:relative;min-width:0}.review-cell:disabled{opacity:1}.review-cell.light{background:#d4cbbd}.review-cell.dark{background:#a79e90}.review-cell.wall{background:#4b4d49}.review-cell.door{background:#b49a62}.review-cell.selected{outline:2px solid #e6bd64;z-index:1}.review-cell.legal{box-shadow:inset 0 0 0 2px #f6db9c}.review-token{font-size:clamp(15px,4vw,25px);width:80%;height:80%;border-radius:4px;color:#f4dfae;display:grid;place-items:center}.stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stat-tile{padding:14px;border:1px solid var(--line);border-radius:10px;background:#24313c}#reviewCoach{display:grid;gap:8px}.cell.recent:not(.wall){outline:1px solid #d5b778;outline-offset:-2px}.arrive{animation:arrival .28s ease-out}.crown-flash{animation:royalGlow .7s ease-out}.reveal-card{animation:flipReveal .35s ease-out both}.reveal-card:nth-child(2){animation-delay:.1s}@keyframes arrival{from{transform:translateY(-8px) scale(.8);opacity:.5}to{transform:none;opacity:1}}@keyframes royalGlow{0%{box-shadow:0 0 20px #ffe5a0;transform:scale(.8)}100%{transform:none}}@keyframes flipReveal{from{transform:rotateY(70deg);opacity:0}to{transform:rotateY(0);opacity:1}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+#onlineDialog label{display:grid;gap:6px;margin:12px 0;color:var(--muted)}#onlineDialog input{padding:10px;border:1px solid var(--line);border-radius:8px;background:#253340;color:var(--ink)}
 </style></head>
-<body><header class="top"><div class="brand"><div class="crest" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#171c24"/><path d="M10 19l11 9 11-17 11 17 11-9-7 27H17z" fill="#d9b76e" stroke="#f4dc9c" stroke-width="2" stroke-linejoin="round"/><path d="M17 51h30" stroke="#f4dc9c" stroke-width="4" stroke-linecap="round"/><circle cx="10" cy="17" r="3" fill="#f4dc9c"/><circle cx="32" cy="9" r="3" fill="#f4dc9c"/><circle cx="54" cy="17" r="3" fill="#f4dc9c"/></svg></div><div><h1>CORONA CEGA</h1><div class="tag">Quatre hereus · Un rei · Cap certesa</div></div></div><div class="tools"><select id="mode" aria-label="Mode de joc"><option value="bot">Contra la màquina</option><option value="local">Dos jugadors locals</option></select><select id="difficulty" aria-label="Dificultat"><option value="easy">Fàcil</option><option selected value="normal">Normal</option><option value="hard">Difícil</option></select><button id="rulesBtn">Reglament</button><button id="tutorialBtn">Tutorial</button><button id="reviewBtn">Repeticions i entrenador</button><button id="statBtn">Estadístiques</button><button id="reset">Nova partida</button></div></header>
+<body><header class="top"><div class="brand"><div class="crest" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#171c24"/><path d="M10 19l11 9 11-17 11 17 11-9-7 27H17z" fill="#d9b76e" stroke="#f4dc9c" stroke-width="2" stroke-linejoin="round"/><path d="M17 51h30" stroke="#f4dc9c" stroke-width="4" stroke-linecap="round"/><circle cx="10" cy="17" r="3" fill="#f4dc9c"/><circle cx="32" cy="9" r="3" fill="#f4dc9c"/><circle cx="54" cy="17" r="3" fill="#f4dc9c"/></svg></div><div><h1>CORONA CEGA</h1><div class="tag">Quatre hereus · Un rei · Cap certesa</div></div></div><div class="tools"><select id="mode" aria-label="Mode de joc"><option value="bot">Contra la màquina</option><option value="local">Dos jugadors locals</option><option value="online">En línia</option></select><select id="difficulty" aria-label="Dificultat"><option value="easy">Fàcil</option><option selected value="normal">Normal</option><option value="hard">Difícil</option></select><button id="rulesBtn">Reglament</button><button id="tutorialBtn">Tutorial</button><button id="reviewBtn">Repeticions i entrenador</button><button id="statBtn">Estadístiques</button><button id="reset">Nova partida</button></div></header>
 <main class="layout"><section class="arena"><div class="status"><div><strong id="turn" aria-live="polite"></strong><div id="state" class="muted"></div></div><span id="counter" class="muted"></span></div><div class="boardframe"><div class="board" id="board" aria-label="Tauler de 9 columnes i 13 files"></div></div><div class="bottomline legend"><span>▧ Mur infranquejable</span><span>⌑ Porta A7 / I7</span><span>? Identitat oculta</span><span>♚ Rei</span></div></section><aside class="sidebar"><section class="panel" id="actions"></section><section class="panel"><div class="eyebrow">Fitxes capturades</div><div id="dead" class="dead-list"></div></section><section class="panel"><div class="eyebrow">Crònica de la partida</div><div class="history" id="history" aria-live="polite"></div></section></aside></main>
 <footer>CORONA CEGA · Versió 1.5 · Joc d'estratègia i deducció</footer>
 <div id="cover" class="overlay" hidden><div class="coverbox"><div class="crest">♚</div><h2>Identitats protegides</h2><p id="coverText"></p><p class="muted">Passa el dispositiu al següent jugador abans de continuar.</p><button class="primary" id="continue">Estic preparat</button></div></div>
-<dialog id="revealDialog" aria-labelledby="revealTitle"><div class="eyebrow">Recorda les identitats</div><h2 id="revealTitle"></h2><div id="revealCards" class="reveal-cards"></div><p id="revealResult"></p><button id="hideReveal" class="primary">Tornar a ocultar i continuar</button></dialog><dialog id="tutorialDialog" class="extra-dialog"><button data-close="tutorialDialog" class="close-extra">Tancar</button><div class="eyebrow">Escola de Corona Cega</div><h2 id="lessonTitle"></h2><p id="lessonText"></p><div id="lessonBoard"></div><div id="lessonActions" class="extra-tools"></div><p id="lessonFeedback" aria-live="polite"></p><div class="extra-tools"><button id="lessonReset">Repetir exercici</button><button id="lessonNext" class="primary">Següent exercici</button></div></dialog>
+<dialog id="revealDialog" aria-labelledby="revealTitle"><div class="eyebrow">Recorda les identitats</div><h2 id="revealTitle"></h2><div id="revealCards" class="reveal-cards"></div><p id="revealResult"></p><button id="hideReveal" class="primary">Tornar a ocultar i continuar</button></dialog><dialog id="onlineDialog"><button data-close="onlineDialog" class="close-extra">Tancar</button><h2>Multijugador en línia</h2><p>Sales privades per codi i cua competitiva. Cal un servidor Corona Cega actiu; GitHub Pages només allotja la interfície.</p><label>Adreça del servidor (wss://)<input id="serverUrl" placeholder="wss://el-teu-servidor" type="url"></label><div class="extra-tools"><button id="createRoom" class="primary">Crear sala privada</button><button id="queueRoom">Cua competitiva</button></div><label>Codi de sala <input id="roomCode" maxlength="8" autocomplete="off"></label><div class="extra-tools"><button id="joinRoom">Entrar a la sala</button><button id="leaveRoom">Cancel·lar / sortir</button></div><p id="onlineInfo" aria-live="polite"></p></dialog><dialog id="tutorialDialog" class="extra-dialog"><button data-close="tutorialDialog" class="close-extra">Tancar</button><div class="eyebrow">Escola de Corona Cega</div><h2 id="lessonTitle"></h2><p id="lessonText"></p><div id="lessonBoard"></div><div id="lessonActions" class="extra-tools"></div><p id="lessonFeedback" aria-live="polite"></p><div class="extra-tools"><button id="lessonReset">Repetir exercici</button><button id="lessonNext" class="primary">Següent exercici</button></div></dialog>
 <dialog id="reviewDialog" class="extra-dialog"><button data-close="reviewDialog" class="close-extra">Tancar</button><div class="eyebrow">Arxiu de partides acabades</div><h2>Repeticions i entrenador</h2><select id="reviewMatch" aria-label="Partida"></select><p id="reviewSummary"></p><div id="reviewBoard"></div><div class="extra-tools"><button id="reviewPrev">Anterior</button><input id="reviewRange" type="range" min="0" max="0" value="0" aria-label="Torn"><span id="reviewStep"></span><button id="reviewNext">Següent</button></div><section id="reviewCoach" class="panel"></section></dialog>
 <dialog id="statDialog"><button data-close="statDialog" class="close-extra">Tancar</button><h2>Estadístiques</h2><p>Dades de les partides completades en aquest navegador.</p><div id="statBody"></div></dialog><dialog id="rules"><button id="closeRules" style="float:right">Tancar</button><h2>Reglament de Corona Cega</h2><p>Dos jugadors, 14 fitxes cadascun: 4 Hereus, 3 Cavallers, 2 Espies, 4 Camperols i 1 Assassí. Tauler de 9 × 13. Col·loca totes les fitxes lliurement a les tres files pròpies (27 caselles). Rei i Hereu: una casella ortogonal. Cavaller: una casella diagonal. Camperol: una casella en qualsevol direcció, incloses les diagonals. Assassí: una casella en qualsevol direcció. Espia: una casella en qualsevol direcció o dues ortogonals sense saltar; pot dedicar un torn a revelar la primera peça rival en una línia horitzontal o vertical, sense travessar murs ni fitxes. L’Espia també es revela. Les fitxes rivals es mantenen ocultes. En una inspecció o un enfrontament es mostren temporalment les dues identitats; després les supervivents tornen a mostrar un interrogant. Les peces capturades queden registrades; no hi ha anotacions ni historial de les identitats supervivents.</p><p><strong>Captures:</strong> la fila és l'atacant; la columna el defensor. Si l'atacant pot capturar, ocupa la casella del rival. Si no, el defensor el captura si pot. Si cap pot capturar, es mantenen a les caselles i el torn acaba. Les identitats es revelen temporalment.</p><div class="matrixwrap"><table id="matrix"></table></div><p><strong>Coronació:</strong> un cop per partida, un Hereu a la zona neutral, fora de tota la fila central 7, pot esdevenir Rei. Costa un torn. El rival sap que s'ha coronat un Rei, però no quin. Recordar un Hereu observat no garanteix que continuï sent Hereu.</p><p><strong>Renúncia:</strong> fins a dues vegades per partida, transforma un Hereu en una peça pròpia capturada (Cavaller, Espia, Camperol o Assassí). Es consumeix una peça de la reserva i un torn; la transformació és secreta: només s’anuncia que hi ha hagut una renúncia. No pots renunciar a l'últim Hereu abans de coronar.</p><p><strong>Victòria:</strong> porta el Rei a A7 o I7, captura el Rei contrari o elimina tots els Hereus rivals abans de la coronació. Si no hi ha accions legals, perd el jugador de torn. Empat després de 60 torns sense captures. En mode local, es tapa el tauler entre torns. El bot decideix només amb informació visible i identitats pròpies.</p></dialog>
 <script src="engine.js"></script><script src="extras.js"></script><script>(function ui(E){
  const $=id=>document.getElementById(id),extra=extras(E);
- let g,mode="bot",level="normal",phase="setup",s=0,placements=[],pick=1,selected=-1,covered=false,timer=null,notice="",startSide=0,pendingReveal=null,revealOpen=false,lastAction=null;
+ let g,mode="bot",level="normal",phase="setup",s=0,placements=[],pick=1,selected=-1,covered=false,timer=null,notice="",startSide=0,pendingReveal=null,revealOpen=false,lastAction=null,ws=null,onlineBusy=false,onlineCode="",onlineRating=null;
  const name=t=>E.types[t],sym=t=>E.symbols[t];
  const own=()=>phase==="setup"?s:g.turn;
  const count=(arr,t)=>arr.filter(x=>x.t===t).length;
  const button=(label,fn,cls="")=>{let b=document.createElement("button");b.textContent=label;b.className=cls;b.onclick=fn;return b};
  const append=(el,child)=>el.appendChild(child);
  const line=(el,txt,cls="")=>{let d=document.createElement("div");d.className=cls;d.textContent=txt;el.appendChild(d);return d};
- function restart(){clearTimeout(timer);extra.abandon();g=E.fresh();g.turn=startSide;phase="setup";s=0;placements=[];pick=1;selected=-1;covered=false;notice="";pendingReveal=null;revealOpen=false;lastAction=null;if($("revealDialog").open)$("revealDialog").close();render()}
- function newMatch(){if(phase==="play"&&g.winner===null&&!confirm("Vols abandonar la partida actual?"))return;startSide=1-startSide;restart()}
+ function restart(){clearTimeout(timer);extra.abandon();g=E.fresh();g.turn=startSide;phase=mode==="online"?"lobby":"setup";s=0;placements=[];pick=1;selected=-1;covered=false;notice="";pendingReveal=null;revealOpen=false;lastAction=null;if($("revealDialog").open)$("revealDialog").close();render()}
+ function newMatch(){if(mode==="online"){if(!confirm("Vols sortir de la sala i tornar al vestíbul?"))return;leaveOnline();restart();openLobby();return}if(phase==="play"&&g.winner===null&&!confirm("Vols abandonar la partida actual?"))return;startSide=1-startSide;restart()}
  function cover(msg){covered=true;$("coverText").textContent=msg;$("cover").hidden=false;render()}
  function uncover(){covered=false;$("cover").hidden=true;render();if(pendingReveal){let event=pendingReveal;pendingReveal=null;showReveal(event,()=>{render()})}}
- function endSetup(){if(placements.length!==14)return;E.setup(g,s,placements);placements=[];pick=1;selected=-1;
+ function endSetup(){if(placements.length!==14)return;if(mode==="online"){if(onlineBusy)return;onlineBusy=true;sendOnline({kind:"setup",positions:placements});render();return}E.setup(g,s,placements);placements=[];pick=1;selected=-1;
   if(s===0&&mode==="local"){s=1;cover("Jugador granat: prepara les teves fitxes.");return}
   if(mode==="bot")E.setup(g,1,E.auto(1));phase="play";g.turn=startSide;extra.start(g,mode,level);
   if(mode==="local")cover("Comença el jugador "+E.side(g.turn).toLowerCase()+".");else{render();scheduleBot()}
@@ -77,23 +78,23 @@
   const close=()=>{d.close();cards.replaceChildren();$("revealResult").textContent="";revealOpen=false;done()};
   $("hideReveal").onclick=close;d.oncancel=e=>{e.preventDefault();close()};d.showModal();
  }
- function execute(a){if(revealOpen||!E.play(g,a))return;extra.record(a,g);lastAction=a;selected=-1;notice="";let event=g.reveal;g.reveal=null;
+ function execute(a){if(mode==="online"){if(!onlineBusy&&!revealOpen&&g.turn===s){onlineBusy=true;sendOnline({kind:"action",action:a});render()}return}if(revealOpen||!E.play(g,a))return;extra.record(a,g);lastAction=a;selected=-1;notice="";let event=g.reveal;g.reveal=null;
   const next=()=>{if(g.winner!==null){covered=false;render();return}if(mode==="local"){pendingReveal=event;cover("Torn del jugador "+E.side(g.turn).toLowerCase()+".");return}render();scheduleBot()};
   if(event){if(mode==="local"){covered=true;$("coverText").textContent="Resolució del torn."}render();showReveal(event,next)}else next()
  }
- function click(i){if(covered||revealOpen||g.winner!==null)return;if(phase==="setup"){setupClick(i);return}if(mode==="bot"&&g.turn===1)return;
+ function click(i){if(covered||revealOpen||g.winner!==null||mode==="online"&&(onlineBusy||phase==="wait"||phase==="lobby"))return;if(phase==="setup"){setupClick(i);return}if(mode==="bot"&&g.turn===1||mode==="online"&&g.turn!==s)return;
   let p=g.board[i];if(p&&p.s===g.turn){selected=selected===i?-1:i;notice="";render();return}
   let a=E.actions(g).find(a=>(a.kind==="move"&&a.i===selected)&&a.j===i);
   if(a)execute(a);else{selected=-1;render()}
  }
- function renderBoard(){let el=$("board");el.replaceChildren();let v=phase==="setup"?s:mode==="bot"?0:g.turn;
-  let legal=phase==="play"&&!covered&&g.winner===null?E.actions(g).filter(a=>a.kind==="move"&&a.i===selected).map(a=>a.j):[];
+ function renderBoard(){let el=$("board");el.replaceChildren();let v=phase==="setup"?s:mode==="online"?s:mode==="bot"?0:g.turn;
+  let legal=phase==="play"&&!covered&&g.winner===null&&(mode!=="online"||g.turn===s&&!onlineBusy)?E.actions(g).filter(a=>a.kind==="move"&&a.i===selected).map(a=>a.j):[];
   for(let r=0;r<E.H;r++)for(let c=0;c<E.W;c++){
-   let i=v===1&&mode==="local"?E.W*E.H-1-(r*E.W+c):r*E.W+c,wall=E.walls.has(i),door=E.doors.includes(i);
+   let i=v===1&&(mode==="local"||mode==="online")?E.W*E.H-1-(r*E.W+c):r*E.W+c,wall=E.walls.has(i),door=E.doors.includes(i);
    let b=button("",()=>click(i),"cell "+((r+c)%2?"dark":"light"));b.dataset.index=i;b.setAttribute("aria-label",E.coord(i));if(wall)b.classList.add("wall");if(door)b.classList.add("door");if(Math.floor(i/E.W)===Math.floor(E.H/2))b.classList.add("middle-row");if(phase==="setup"){if(E.home(i,s)){b.classList.add("deploy-zone");if(placements.length<E.roster.length&&!placements.some(p=>p.i===i))b.classList.add("deploy-free")}else{b.classList.add("inactive");b.disabled=true}}if(i===selected)b.classList.add("selected");if(lastAction&&phase==="play"&&lastAction.kind==="move"&&(i===lastAction.i||i===lastAction.j))b.classList.add("recent");if(legal.includes(i))b.classList.add("legal");if(wall)b.disabled=true;
    if(door)line(b,"⌑","gate");if(wall)line(b,"","brick");
-   let p=covered?null:phase==="setup"?placements.find(x=>x.i===i):g.board[i];
-   if(p){let ps=phase==="setup"?s:p.s,visible=phase==="setup"||ps===v,token=document.createElement("span");token.className="token p"+ps+(visible&&p.t===0?" royal":"");
+   let p=covered?null:phase==="setup"||phase==="wait"?placements.find(x=>x.i===i):g.board[i];
+   if(p){let ps=phase==="setup"||phase==="wait"?s:p.s,visible=phase==="setup"||phase==="wait"||ps===v,token=document.createElement("span");token.className="token p"+ps+(visible&&p.t===0?" royal":"");
     token.textContent=visible?sym(p.t):"?";
     token.title=visible?name(p.t):"Identitat oculta";b.setAttribute("aria-label",E.coord(i)+" "+(visible?name(p.t):"fitxa oculta"));append(b,token);if(lastAction?.kind==="move"&&i===lastAction.j)token.classList.add("arrive");if(lastAction?.kind==="crown"&&ps===v&&p.t===0)token.classList.add("crown-flash");
 
@@ -102,15 +103,16 @@
   }
  }
  function renderPanel(){let el=$("actions");el.replaceChildren();if(covered)return;
+  if(mode==="online"&&(phase==="lobby"||phase==="wait")){line(el,phase==="wait"?"Esperant el desplegament rival":"Vestíbul en línia","sectiontitle");line(el,onlineCode?"Sala "+onlineCode:"Connecta un servidor per començar.","muted");append(el,button("Obrir vestíbul",openLobby));return}
   if(phase==="setup"){
    line(el,"Desplegament secret","eyebrow");line(el,"Col·loca les teves 14 fitxes","sectiontitle");line(el,"Les caselles daurades de les tres files pròpies indiquen on pots col·locar. Tria 14 de les 27 caselles. Toca una fitxa per retirar-la.","muted");
    let palette=document.createElement("div");palette.className="palette";
    for(let t=1;t<6;t++){let left=E.roster.filter(x=>x===t).length-count(placements,t),b=button(sym(t)+"  "+name(t)+"  ·  "+left,()=>{pick=t;render()},pick===t?"active":"");b.disabled=left===0;append(palette,b)}append(el,palette);
-   append(el,button("Distribució automàtica",()=>{placements=E.auto(s);render()}));append(el,button("Buidar tauler",()=>{placements=[];pick=1;render()}));let ready=button("Confirmar · "+placements.length+"/14",endSetup,"primary");ready.disabled=placements.length!==14;append(el,ready);return
+   append(el,button("Distribució automàtica",()=>{placements=E.auto(s);render()}));append(el,button("Buidar tauler",()=>{placements=[];pick=1;render()}));let ready=button("Confirmar · "+placements.length+"/14",endSetup,"primary");ready.disabled=placements.length!==14||mode==="online"&&onlineBusy;append(el,ready);return
   }
-  line(el,"Tauler de comandament","eyebrow");
+  line(el,"Tauler de comandament","eyebrow");if(mode==="online"){line(el,"Sala "+onlineCode+(onlineRating!==null?" · Elo "+onlineRating:""),"muted");if(notice)line(el,notice,"muted")}
   if(g.winner!==null){line(el,g.winner===-1?"Partida empatada":E.side(g.winner)+" guanya","sectiontitle");line(el,g.reason,"muted");append(el,button("Nova partida",newMatch,"primary"));return}
-  if(mode==="bot"&&g.turn===1){line(el,"El rival està pensant…","sectiontitle");return}
+  if(mode==="bot"&&g.turn===1||mode==="online"&&(g.turn!==s||onlineBusy)){line(el,mode==="online"?"Esperant el rival o la resolució del torn…":"El rival està pensant…","sectiontitle");return}
   let p=g.board[selected];line(el,p&&p.s===g.turn?name(p.t)+" · "+E.coord(selected):"Selecciona una fitxa","sectiontitle");
   line(el,p&&p.s===g.turn?["1 casella en creu","1 casella en creu","1 casella diagonal","1 casella en qualsevol direcció o 2 en creu · inspecció en línia recta","1 casella en qualsevol direcció","1 casella en qualsevol direcció"][p.t]:"Selecciona una fitxa per veure els moviments vàlids.","muted");
   if(p&&p.s===g.turn){let available=E.actions(g).filter(a=>a.i===selected);
@@ -121,19 +123,46 @@
     line(el,"Renúncies disponibles: "+(2-g.renounced[g.turn]),"muted");
    }
   }
-  let pool=g.pool[g.turn];line(el,"Reserva de peces capturades","eyebrow");line(el,[2,3,4,5].map(t=>sym(t)+" "+pool[t]).join("    "),"reserve");
+  let pool=g.pool[mode==="online"?s:g.turn];line(el,"Reserva de peces capturades","eyebrow");line(el,[2,3,4,5].map(t=>sym(t)+" "+pool[t]).join("    "),"reserve");
   line(el,"Memòria: recorda les identitats observades. No es guarden anotacions.","muted");
  }
  function render(){
   $("cover").hidden=!covered;
-  $("turn").textContent=covered?"Canvi de jugador":phase==="setup"?"Preparació · "+E.side(s):g.winner!==null?(g.winner===-1?"Empat":E.side(g.winner)+" guanya"):"Torn de "+E.side(g.turn);
-  $("counter").textContent=phase==="setup"?"14 fitxes per bàndol · 27 caselles inicials":"Torn "+(g.round+1)+" · "+g.quiet+"/60 sense captures";
-  $("state").textContent=phase==="setup"?"Quatre hereus. Un rei. Cap certesa.":"Coronació: blau "+(g.crowned[0]?"✓":"—")+" · granat "+(g.crowned[1]?"✓":"—");
+  $("turn").textContent=covered?"Canvi de jugador":phase==="lobby"?"Vestíbul en línia":phase==="wait"?"Esperant rival":phase==="setup"?"Preparació · "+E.side(s):g.winner!==null?(g.winner===-1?"Empat":E.side(g.winner)+" guanya"):"Torn de "+E.side(g.turn);
+  $("counter").textContent=phase==="lobby"||phase==="wait"?"Sala "+onlineCode:phase==="setup"?"14 fitxes per bàndol · 27 caselles inicials":"Torn "+(g.round+1)+" · "+g.quiet+"/60 sense captures";
+  $("state").textContent=phase==="lobby"||phase==="wait"?"Partides privades o competitives":phase==="setup"?"Quatre hereus. Un rei. Cap certesa.":"Coronació: blau "+(g.crowned[0]?"✓":"—")+" · granat "+(g.crowned[1]?"✓":"—");
   $("history").replaceChildren();if(covered)line($("history"),"Historial ocult durant el canvi.","muted");else if(!g.log.length)line($("history"),"Encara no hi ha moviments.","muted");else for(let msg of g.log)line($("history"),msg,"event");
   const dead=$("dead");dead.replaceChildren();if(!covered&&phase==="play"){for(let k=0;k<2;k++){let row=line(dead,E.side(k),"eyebrow");let items=E.types.map((t,i)=>g.dead[k][i]?sym(i)+" "+t+" ×"+g.dead[k][i]:"").filter(Boolean);line(dead,items.length?items.join(" · "):"Cap baixa","muted")}}
   renderBoard();renderPanel()
  }
- $("mode").onchange=e=>{if(phase==="play"&&g.winner===null&&!confirm("Canviar de mode reinicia la partida. Continuar?")){e.target.value=mode;return}mode=e.target.value;restart()};
+ function leaveOnline(){if(ws){let old=ws;ws=null;old.close()}onlineBusy=false;onlineCode="";onlineRating=null}
+ function openLobby(){if(!$("onlineDialog").open)$("onlineDialog").showModal();if(!ws)$("onlineInfo").textContent="Introdueix l’adreça del servidor desplegat."}
+ function sendOnline(m){if(ws&&ws.readyState===1)ws.send(JSON.stringify(m));else{onlineBusy=false;$("onlineInfo").textContent="No hi ha connexió.";render()}}
+ function connect(command){let url=$("serverUrl").value.trim();try{let u=new URL(url);if(u.protocol!=="wss:"&&!(u.protocol==="ws:"&&["localhost","127.0.0.1"].includes(u.hostname)))throw Error()}catch{$("onlineInfo").textContent="Introdueix una adreça wss:// vàlida.";return}
+  if(ws&&ws.readyState===1){sendOnline(command);return}leaveOnline();let token;try{token=localStorage.getItem("cc.online.token");if(!token){token=crypto.randomUUID().replaceAll("-","");localStorage.setItem("cc.online.token",token)}localStorage.setItem("cc.server",url)}catch{token=crypto.randomUUID().replaceAll("-","")}
+  $("onlineInfo").textContent="Connectant…";let socket;try{socket=new WebSocket(url)}catch{$("onlineInfo").textContent="No s’ha pogut obrir la connexió.";return}ws=socket;
+  socket.onopen=()=>{if(ws!==socket)return;sendOnline({kind:"hello",token});sendOnline(command)};
+  socket.onerror=()=>{if(ws===socket)$("onlineInfo").textContent="No es pot connectar al servidor. Comprova l’adreça i el desplegament."};
+  socket.onclose=()=>{if(ws!==socket)return;ws=null;onlineBusy=false;phase="lobby";g=E.fresh();placements=[];render();openLobby();$("onlineInfo").textContent="Connexió tancada."};
+  socket.onmessage=e=>{if(ws!==socket)return;let m;try{m=JSON.parse(e.data)}catch{return}receiveOnline(m)}
+ }
+ function receiveOnline(m){
+  if(m.kind==="error"){onlineBusy=false;$("onlineInfo").textContent=m.msg;if(phase==="play")notice=m.msg;render();return}
+  if(m.kind==="info"){$("onlineInfo").textContent=m.msg;return}
+  if(m.kind==="waiting"){onlineCode=m.code;$("onlineInfo").textContent="Codi: "+m.code+" · Comparteix-lo amb el teu rival.";render();return}
+  if(m.kind==="queued"){$("onlineInfo").textContent="Buscant rival a la cua competitiva…";return}
+  if(m.kind==="closed"){onlineBusy=false;phase="lobby";g=E.fresh();placements=[];render();openLobby();$("onlineInfo").textContent=m.msg;return}
+  if(m.kind==="setup"){s=m.side;onlineCode=m.code;onlineRating=m.rating;phase="setup";g=E.fresh();placements=[];pick=1;selected=-1;onlineBusy=false;if($("onlineDialog").open)$("onlineDialog").close();render();return}
+  if(m.kind==="ready"){phase="wait";onlineBusy=false;render();return}
+  if(m.kind==="unlock"){onlineBusy=false;render();return}
+  if(m.kind==="state"){g=m.g;phase="play";placements=[];selected=-1;lastAction=null;onlineBusy=!!m.event;if(m.match)extra.complete(m.match,g);if(m.rating!==undefined)onlineRating=m.rating;render();
+    if(m.event)showReveal(m.event,()=>{sendOnline({kind:"ack"});if(g.winner!==null)onlineBusy=false;render()});
+    return
+  }
+ }
+ try{$("serverUrl").value=localStorage.getItem("cc.server")||""}catch{}
+ $("createRoom").onclick=()=>connect({kind:"create"});$("joinRoom").onclick=()=>connect({kind:"join",code:$("roomCode").value});$("queueRoom").onclick=()=>connect({kind:"queue"});$("leaveRoom").onclick=()=>{leaveOnline();restart();$("onlineInfo").textContent="Has sortit de la sala."};
+ $("mode").onchange=e=>{if(phase==="play"&&g.winner===null&&!confirm("Canviar de mode reinicia la partida. Continuar?")){e.target.value=mode;return}leaveOnline();mode=e.target.value;restart();if(mode==="online")openLobby()};
  $("difficulty").onchange=e=>{level=e.target.value};
  $("reset").onclick=newMatch;$("continue").onclick=uncover;$("rulesBtn").onclick=()=>$("rules").showModal();$("closeRules").onclick=()=>$("rules").close();
  $("tutorialBtn").onclick=()=>{clearTimeout(timer);extra.tutorial()};$("reviewBtn").onclick=()=>{clearTimeout(timer);extra.review()};$("statBtn").onclick=()=>{clearTimeout(timer);extra.statistics()};for(let d of document.querySelectorAll("dialog"))if(d.id!=="revealDialog")d.addEventListener("close",()=>scheduleBot());
