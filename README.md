@@ -52,3 +52,9 @@ Proves efectuades: motor i deducció, tutorial, arxiu i reconstrucció de partid
 El fitxer `render.yaml` configura un servei web de prova gratuït a Frankfurt. L'allotjament requereix un compte que compleixi els requisits del proveïdor i l'aprovació del responsable del compte. Després del desplegament, obre l'adreça HTTPS que indiqui el servei: serveix el joc complet i connecta automàticament al WebSocket `/ws`. La web de GitHub Pages continua disponible; des d'allà també pots introduir l'adreça HTTPS del servei al vestíbul (es converteix a WSS automàticament). La salut del servei es comprova a `/health`. No hi ha xat, i no cal compartir dades personals per jugar en una sala privada.
 
 El pla gratuït pot suspendre el servei quan no hi ha trànsit i no ofereix persistència de les sales ni de l'Elo. No és un servei de producció garantit.
+
+## Provar amb dos dispositius a la mateixa Wi-Fi
+
+Amb Node.js instal·lat, inicia el servidor local des de la carpeta del repositori (`cd server`, `npm install`, `npm start`). En el mateix ordinador obre `http://localhost:8080`. Per provar amb un altre dispositiu a la mateixa xarxa privada, obre al navegador l'adreça IP local de l'ordinador que executa el servidor, seguida de `:8080`. No cal obrir ports al router ni exposar el servidor a Internet. El mode en línia detecta el servidor i les sales es comparteixen per codi. La connexió HTTP local és només per a proves en una xarxa privada de confiança; per Internet utilitza HTTPS/WSS.
+
+Prova addicional: rutes HTTP i partida privada completa amb dos clients simulats, validació de torns, ocultació d'identitats i confirmació de revelacions.
