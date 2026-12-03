@@ -1,5 +1,7 @@
 const http=require("node:http");
 const crypto=require("node:crypto");
+const fs=require("node:fs");
+const path=require("node:path");
 const {WebSocketServer}=require("ws");
 const E=require("../engine.js")();
 function service(E,random){
@@ -26,10 +28,19 @@ function service(E,random){
  }
  return {receive,disconnect:clean}
 }
-const server=http.createServer((req,res)=>{res.writeHead(200,{"content-type":"text/plain; charset=utf-8"});res.end("Corona Cega online: OK\n")});
-const wss=new WebSocketServer({server,maxPayload:32768});
+const assets={"/":"index.html","/index.html":"index.html","/engine.js":"engine.js","/extras.js":"extras.js"};
+const server=http.createServer((req,res)=>{
+ let pathname;try{pathname=new URL(req.url,"http://localhost").pathname}catch{res.writeHead(400);return res.end()}
+ if(req.method!=="GET"&&req.method!=="HEAD"){res.writeHead(405,{"Allow":"GET, HEAD"});return res.end()}
+ if(pathname==="/health"){res.writeHead(200,{"content-type":"application/json","cache-control":"no-store"});return res.end(req.method==="HEAD"?undefined:JSON.stringify({ok:true,service:"corona-cega",protocol:1}))}
+ if(pathname==="/online-config.js"){res.writeHead(200,{"content-type":"application/javascript; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"});return res.end(req.method==="HEAD"?undefined:'window.CORONA_ONLINE_SAME_ORIGIN=true;')}
+ if(!Object.prototype.hasOwnProperty.call(assets,pathname)){res.writeHead(404);return res.end("Not found")}
+ let file=path.join(__dirname,"..",assets[pathname]);fs.readFile(file,(error,data)=>{if(error){res.writeHead(500);return res.end("Unavailable")}res.writeHead(200,{"content-type":file.endsWith(".js")?"application/javascript; charset=utf-8":"text/html; charset=utf-8","cache-control":"no-cache","x-content-type-options":"nosniff","referrer-policy":"no-referrer"});res.end(req.method==="HEAD"?undefined:data)});
+});
+const wss=new WebSocketServer({server,path:"/ws",maxPayload:32768});
 const game=service(E,()=>crypto.randomBytes(16).toString("hex"));
-wss.on("connection",ws=>{if(wss.clients.size>200){ws.close(1013,"Servidor ple");return}const client={send:m=>{if(ws.readyState===1)ws.send(JSON.stringify(m))}};let count=0,last=Date.now();
+wss.on("connection",ws=>{ws.isAlive=true;ws.on("pong",()=>ws.isAlive=true);if(wss.clients.size>200){ws.close(1013,"Servidor ple");return}const client={send:m=>{if(ws.readyState===1)ws.send(JSON.stringify(m))}};let count=0,last=Date.now();
 ws.on("message",raw=>{let now=Date.now();if(now-last>1000){count=0;last=now}if(++count>20){ws.close(1008,"Massa peticions");return}try{game.receive(client,JSON.parse(raw.toString()))}catch{client.send({kind:"error",msg:"Petició invàlida."})}});
 ws.on("close",()=>game.disconnect(client));ws.on("error",()=>game.disconnect(client));});
+const heartbeat=setInterval(()=>{for(const socket of wss.clients){if(!socket.isAlive){socket.terminate();continue}socket.isAlive=false;socket.ping()}},30000);heartbeat.unref();wss.on("close",()=>clearInterval(heartbeat));
 server.listen(Number(process.env.PORT)||8080,"0.0.0.0",()=>console.log("Corona Cega online en marxa"));
