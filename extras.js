@@ -24,6 +24,8 @@ function extras(E){
  {title:"Espia",text:"Mou l'Espia dues caselles en línia recta: E9 → G9.",t:3,i:40,j:42,kind:"move"},
  {title:"Camperol",text:"Mou el Camperol en diagonal: E9 → F8.",t:4,i:40,j:50,kind:"move"},
  {title:"Assassí",text:"L'Assassí captura qualsevol categoria. Captura l'Espia a F8.",t:5,i:40,j:50,enemy:3,kind:"move"},
+ {title:"Captura fallida",text:"Intenta capturar el Cavaller de F8 amb un Camperol. Observa què passa si només el defensor pot capturar.",t:4,i:40,j:50,enemy:2,kind:"move"},
+ {title:"Sense captura",text:"Ataca l’Espia de F8 amb un Hereu des de F9. Cap dels dos pot capturar l’altre.",t:1,i:41,j:50,enemy:3,kind:"move"},
  {title:"Inspecció",text:"Selecciona l'Espia i inspecciona el rival a G9 amb el botó especial. Recorda la identitat.",t:3,i:40,j:42,enemy:1,kind:"inspect"},
  {title:"Coronació",text:"Coronar és secret i consumeix un torn. Selecciona l'Hereu E9 i prem Coronar.",t:1,i:40,kind:"crown"},
  {title:"Renúncia",text:"Tens un Cavaller capturat. Selecciona l'Hereu i transforma'l en Cavaller.",t:1,i:40,kind:"convert",convert:2},
