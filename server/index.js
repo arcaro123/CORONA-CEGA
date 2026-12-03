@@ -1,0 +1,34 @@
+const http=require("node:http");
+const crypto=require("node:crypto");
+const {WebSocketServer}=require("ws");
+const E=require("../engine.js")();
+function service(E,random){
+ const rooms=new Map(),queue=[],ratings=new Map();let sequence=0;
+ const send=(c,data)=>c.send(data);
+ const info=(c,msg)=>send(c,{kind:"info",msg});
+ const err=(c,msg)=>send(c,{kind:"error",msg});
+ function clean(c){let n=queue.indexOf(c);if(n>=0)queue.splice(n,1);if(c.room){let r=c.room;rooms.delete(r.code);for(let x of r.clients){x.room=null;if(x!==c)send(x,{kind:"closed",msg:"El rival ha marxat de la sala."})}c.room=null}}
+ function create(c,competitive=false){let code;do{code=random().slice(0,8).toUpperCase()}while(rooms.has(code));let r={code,competitive,clients:[c],g:E.fresh(),ready:[false,false],initial:null,actions:[],id:"online-"+random()+"-"+(++sequence),date:new Date().toISOString(),started:false};rooms.set(code,r);c.room=r;c.side=0;send(c,{kind:"waiting",code,competitive});return r}
+ function join(c,r){if(r.clients.length!==1||r.clients[0]===c)return err(c,"Sala no disponible.");r.clients.push(c);c.room=r;c.side=1;r.g.turn=0;for(let x of r.clients)send(x,{kind:"setup",side:x.side,code:r.code,competitive:r.competitive,rating:ratings.get(x.token)||1000})}
+ function state(r,c,event){let g=E.view(r.g,c.side);g.board=g.board.map(p=>p&&p.s!==c.side?{s:p.s,id:p.id,t:null}:p);g.reveal=null;let out={kind:"state",g,event:event||null};if(r.g.winner!==null){out.match={id:r.id,date:r.date,mode:"online",human:c.side,level:r.competitive?"competitive":"private",initial:r.initial,actions:r.actions};out.rating=ratings.get(c.token)||1000}send(c,out)}
+ function broadcast(r,event){if(r.g.winner!==null&&r.competitive){let [a,b]=r.clients.map(c=>ratings.get(c.token)||1000),expected=1/(1+10**((b-a)/400)),score=r.g.winner===-1?.5:r.g.winner===0?1:0,delta=Math.round(24*(score-expected));ratings.set(r.clients[0].token,a+delta);ratings.set(r.clients[1].token,b-delta)}for(let c of r.clients)state(r,c,event)}
+ function receive(c,m){if(!m||typeof m.kind!=="string")return err(c,"Missatge invàlid.");if(m.kind==="hello"){if(typeof m.token!=="string"||!/^[a-zA-Z0-9_-]{20,100}$/.test(m.token))return err(c,"Identificador invàlid.");c.token=m.token;return info(c,"Connexió preparada.")}
+  if(!c.token)return err(c,"Connecta't primer.");
+  if(m.kind==="leave"){clean(c);return info(c,"Has sortit de la sala.")}
+  if(m.kind==="create"){clean(c);return create(c)}
+  if(m.kind==="join"){if(typeof m.code!=="string")return err(c,"Codi invàlid.");let r=rooms.get(m.code.trim().toUpperCase());if(!r||r.competitive||r.clients.length!==1||r.clients[0]===c)return err(c,"Sala no disponible.");clean(c);return join(c,r)}
+  if(m.kind==="queue"){clean(c);let peer=queue.find(x=>x.token!==c.token);if(peer){queue.splice(queue.indexOf(peer),1);let r=create(peer,true);return join(c,r)}queue.push(c);return send(c,{kind:"queued"})}
+  const r=c.room;if(!r||r.clients.length!==2)return err(c,"Encara no hi ha rival.");
+  if(m.kind==="setup"){if(r.ready[c.side]||r.started)return err(c,"Desplegament ja confirmat.");if(!Array.isArray(m.positions))return err(c,"Desplegament invàlid.");try{E.setup(r.g,c.side,m.positions)}catch{return err(c,"Desplegament invàlid. Tria les 14 fitxes dins la teva zona.")}r.ready[c.side]=true;send(c,{kind:"ready"});if(r.ready.every(Boolean)){r.started=true;r.initial=JSON.parse(JSON.stringify(r.g));broadcast(r,null)}return}
+  if(m.kind==="action"){if(!r.started||r.g.winner!==null||r.g.turn!==c.side)return err(c,"No és el teu torn.");let a=m.action;if(!a||!E.play(r.g,a))return err(c,"Acció no permesa.");r.actions.push({kind:a.kind,i:a.i,...(a.j!==undefined?{j:a.j}:{}),...(a.t!==undefined?{t:a.t}:{})});let event=r.g.reveal;r.g.reveal=null;broadcast(r,event);return}
+  return err(c,"Acció desconeguda.")
+ }
+ return {receive,disconnect:clean}
+}
+const server=http.createServer((req,res)=>{res.writeHead(200,{"content-type":"text/plain; charset=utf-8"});res.end("Corona Cega online: OK\n")});
+const wss=new WebSocketServer({server,maxPayload:32768});
+const game=service(E,()=>crypto.randomBytes(16).toString("hex"));
+wss.on("connection",ws=>{if(wss.clients.size>200){ws.close(1013,"Servidor ple");return}const client={send:m=>{if(ws.readyState===1)ws.send(JSON.stringify(m))}};let count=0,last=Date.now();
+ws.on("message",raw=>{let now=Date.now();if(now-last>1000){count=0;last=now}if(++count>20){ws.close(1008,"Massa peticions");return}try{game.receive(client,JSON.parse(raw.toString()))}catch{client.send({kind:"error",msg:"Petició invàlida."})}});
+ws.on("close",()=>game.disconnect(client));ws.on("error",()=>game.disconnect(client));});
+server.listen(Number(process.env.PORT)||8080,"0.0.0.0",()=>console.log("Corona Cega online en marxa"));
