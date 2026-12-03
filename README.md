@@ -4,11 +4,11 @@
 
 [Jugar](https://arcaro123.github.io/CORONA-CEGA/)
 
-## Versió 1.1
+## Versió 1.2
 
-- Tauler neutre de 7 × 11, portes A6 i G6, murs simètrics.
-- 15 fitxes per jugador: 4 Hereus, 3 Cavallers, 3 Espies, 4 Camperols i 1 Assassí.
-- Desplegament a les dues files pròpies (14 caselles). La fitxa restant queda a la reserva i es desplega gastant un torn en una casella pròpia lliure.
+- Tauler neutre de 7 × 13, portes A7 i G7, murs simètrics.
+- 14 fitxes per jugador: 4 Hereus, 3 Cavallers, 2 Espies, 4 Camperols i 1 Assassí.
+- Desplegament lliure de les 14 fitxes a les tres files pròpies (21 caselles). No hi ha reserva inicial.
 - Rei i Hereu: una casella ortogonal. Cavaller: una casella diagonal; no captura Hereus. Camperol: fins a dues caselles ortogonals sense saltar. Assassí: una casella en qualsevol direcció. Espia: una casella ortogonal; pot revelar la primera peça enemiga en línia recta, sense travessar murs ni fitxes, gastant un torn i revelant-se.
 - Les captures segueixen la matriu del reglament integrat. L'atacant té prioritat. Les identitats es revelen en els enfrontaments.
 - Coronació secreta d'un Hereu a la zona neutral, fora de les portes, una vegada per partida.
