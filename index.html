@@ -138,12 +138,12 @@
  function leaveOnline(){if(ws){let old=ws;ws=null;old.close()}onlineBusy=false;onlineCode="";onlineRating=null}
  function openLobby(){if(!$("onlineDialog").open)$("onlineDialog").showModal();if(!ws)$("onlineInfo").textContent=window.CORONA_ONLINE_SAME_ORIGIN?"Tria crear una sala o entrar amb un codi.":"Introdueix l’adreça del servidor desplegat."}
  function sendOnline(m){if(ws&&ws.readyState===1)ws.send(JSON.stringify(m));else{onlineBusy=false;$("onlineInfo").textContent="No hi ha connexió.";render()}}
- function connect(command){let url=$("serverUrl").value.trim();try{let u=new URL(url);if(u.protocol==="https:")u.protocol="wss:";if(u.protocol==="http:"&&["localhost","127.0.0.1"].includes(u.hostname))u.protocol="ws:";if(u.protocol!=="wss:"&&!(u.protocol==="ws:"&&["localhost","127.0.0.1"].includes(u.hostname)))throw Error();if(u.pathname==="/")u.pathname="/ws";url=u.href}catch{$("onlineInfo").textContent="Introdueix una adreça wss:// vàlida.";return}
-  if(ws&&ws.readyState===1){sendOnline(command);return}leaveOnline();let token;try{token=localStorage.getItem("cc.online.token");if(!token){token=crypto.randomUUID().replaceAll("-","");localStorage.setItem("cc.online.token",token)}localStorage.setItem("cc.server",url)}catch{token=crypto.randomUUID().replaceAll("-","")}
+ function connect(command){let url=$("serverUrl").value.trim();try{let u=new URL(url);if(u.protocol==="https:")u.protocol="wss:";if(u.protocol==="http:"&&["localhost","127.0.0.1"].includes(u.hostname))u.protocol="ws:";if(u.protocol!=="wss:"&&!(u.protocol==="ws:"&&(["localhost","127.0.0.1"].includes(u.hostname)||window.CORONA_ONLINE_SAME_ORIGIN&&u.host===location.host&&location.protocol==="http:")))throw Error();if(u.pathname==="/")u.pathname="/ws";url=u.href}catch{$("onlineInfo").textContent="Introdueix una adreça wss:// vàlida.";return}
+  if(ws&&ws.readyState===1){sendOnline(command);return}leaveOnline();let token;const makeToken=()=>Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,"0")).join("");try{token=localStorage.getItem("cc.online.token");if(!token){token=makeToken();localStorage.setItem("cc.online.token",token)}localStorage.setItem("cc.server",url)}catch{token=makeToken()}
   $("onlineInfo").textContent="Connectant…";let socket;try{socket=new WebSocket(url)}catch{$("onlineInfo").textContent="No s’ha pogut obrir la connexió.";return}ws=socket;
   socket.onopen=()=>{if(ws!==socket)return;sendOnline({kind:"hello",token});sendOnline(command)};
   socket.onerror=()=>{if(ws===socket)$("onlineInfo").textContent="No es pot connectar al servidor. Comprova l’adreça i el desplegament."};
-  socket.onclose=()=>{if(ws!==socket)return;ws=null;onlineBusy=false;phase="lobby";g=E.fresh();placements=[];render();openLobby();$("onlineInfo").textContent="Connexió tancada."};
+  socket.onclose=()=>{if(ws!==socket)return;if($("revealDialog").open){$("revealDialog").close();$("revealCards").replaceChildren()}revealOpen=false;ws=null;onlineBusy=false;phase="lobby";g=E.fresh();placements=[];render();openLobby();$("onlineInfo").textContent="Connexió tancada."};
   socket.onmessage=e=>{if(ws!==socket)return;let m;try{m=JSON.parse(e.data)}catch{return}receiveOnline(m)}
  }
  function receiveOnline(m){
@@ -151,7 +151,7 @@
   if(m.kind==="info"){$("onlineInfo").textContent=m.msg;return}
   if(m.kind==="waiting"){onlineCode=m.code;$("roomCode").value=m.code;$("onlineInfo").textContent="Codi: "+m.code+" · Comparteix-lo amb el teu rival.";render();return}
   if(m.kind==="queued"){$("onlineInfo").textContent="Buscant rival a la cua competitiva…";return}
-  if(m.kind==="closed"){onlineBusy=false;phase="lobby";g=E.fresh();placements=[];render();openLobby();$("onlineInfo").textContent=m.msg;return}
+  if(m.kind==="closed"){if($("revealDialog").open){$("revealDialog").close();$("revealCards").replaceChildren()}revealOpen=false;onlineBusy=false;phase="lobby";g=E.fresh();placements=[];render();openLobby();$("onlineInfo").textContent=m.msg;return}
   if(m.kind==="setup"){if($("revealDialog").open)$("revealDialog").close();revealOpen=false;animatedRound=-1;s=m.side;onlineCode=m.code;onlineRating=m.rating;phase="setup";g=E.fresh();placements=[];pick=1;selected=-1;onlineBusy=false;if($("onlineDialog").open)$("onlineDialog").close();render();return}
   if(m.kind==="ready"){phase="wait";onlineBusy=false;render();return}
   if(m.kind==="unlock"){onlineBusy=false;render();return}
