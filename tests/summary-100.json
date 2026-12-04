@@ -1,0 +1,51 @@
+{
+  "games": 100,
+  "finished": 100,
+  "level": "normal",
+  "wins": [
+    48,
+    37,
+    15
+  ],
+  "firstWins": 40,
+  "secondWins": 45,
+  "reasons": {
+    "El Rei rival ha estat capturat.": 50,
+    "60 torns consecutius sense captures.": 15,
+    "El Rei ha arribat a una porta.": 34,
+    "El rival ja no té cap Hereu.": 1
+  },
+  "turns": {
+    "mean": 66.87,
+    "median": 23.5,
+    "min": 13,
+    "max": 338,
+    "under25": 53,
+    "over100": 19
+  },
+  "totals": {
+    "capture": 382,
+    "failed": 100,
+    "crown": 152,
+    "convert": 110,
+    "inspect": 546
+  },
+  "types": [
+    664,
+    962,
+    1222,
+    1448,
+    1257,
+    1134
+  ],
+  "dead": [
+    50,
+    9,
+    132,
+    51,
+    84,
+    56
+  ],
+  "zeroCapture": 28,
+  "repeat": 2
+}
