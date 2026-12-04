@@ -182,7 +182,19 @@ function strategic(){
  }
  return {rank:strategyRank,choose:strategyChoose,formation,sample,advance,evaluate};
 }
+ function glyph(t){
+ const shapes=[
+ '<path d="M5 11 13 17 20 5 27 17 35 11 31 29H9Z"/><path d="M9 34h22"/><circle cx="5" cy="8" r="2"/><circle cx="20" cy="3" r="2"/><circle cx="35" cy="8" r="2"/>',
+ '<path d="M10 19 14 9 20 15 26 9 30 19 27 25H13Z"/><path d="M13 29h14M16 33h8"/>',
+ '<path d="M10 33V17L16 7h15l3 5-6 7H17v14Z"/><path d="M18 10h8l-1 6h-8M17 25h10M10 33h21"/>',
+ '<path d="M5 25Q6 10 20 5q14 5 15 20l-8 9H13Z"/><path d="M10 20q10-8 20 0-10 8-20 0Z"/><circle cx="20" cy="20" r="2"/>',
+ '<path d="M20 5v30M20 12Q8 4 9 16q5 5 11 3M20 20q12-8 11 4-5 5-11 3M20 24Q7 16 9 28q5 5 11 3"/>',
+ '<path d="M20 4 33 14 29 28 20 36 11 28 7 14Z"/><path d="M11 16 18 21 11 25M29 16l-7 5 7 4M20 8v6M20 27v5"/>',
+ '<path d="M20 4 36 20 20 36 4 20Z"/><path d="M20 12 28 20 20 28 12 20Z"/><circle cx="20" cy="20" r="2"/>'];
+ return '<svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+(shapes[Number.isInteger(t)&&t>=0&&t<6?t:6])+'</svg>';
+}
+
  const ai=strategic();
- return {types,symbols,roster,matrix,W,H,doors,walls,adj,home,neutral,side,coord,fresh,piece,setup,auto,actions,play,view,choose:ai.choose,rank:ai.rank,formation:ai.formation,destinations}
+ return {types,symbols,roster,matrix,W,H,doors,walls,adj,home,neutral,side,coord,fresh,piece,setup,auto,actions,play,view,choose:ai.choose,rank:ai.rank,formation:ai.formation,destinations,glyph}
 }
 if(typeof module!=="undefined")module.exports=engine;
