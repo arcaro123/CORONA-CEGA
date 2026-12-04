@@ -1,0 +1,114 @@
+// Independent casual RATLLA rooms; no access to Corona Cega accounts or ratings.
+const crypto=require("node:crypto");
+const kinds=new Set(["morris","c4","chess","go","shogi","stratego"]);
+const rooms=new Map(),TTL=2*60*60*1000;
+const counts=[1,1,8,5,4,4,4,3,2,1,1,6];
+const token=()=>crypto.randomBytes(24).toString("hex");
+const lake=(r,c)=>(r===4||r===5)&&[2,3,6,7].includes(c);
+const coord=p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isInteger(x)&&x>=0&&x<10);
+const key=p=>p[0]*10+p[1];
+function legal(b,side,p,q){
+ if(!coord(p)||!coord(q)||lake(...q))return false;
+ const a=b[key(p)],z=b[key(q)];
+ if(!a||a[0]!==side||a[1]===0||a[1]===11||z?.[0]===side)return false;
+ const dr=q[0]-p[0],dc=q[1]-p[1],d=Math.abs(dr)+Math.abs(dc);
+ if(!d||(dr&&dc)||(a[1]!==2&&d!==1))return false;
+ for(let i=1;i<d;i++){let r=p[0]+Math.sign(dr)*i,c=p[1]+Math.sign(dc)*i;if(lake(r,c)||b[r*10+c])return false}
+ return true;
+}
+function hasMove(b,side){
+ return b.some((a,i)=>a?.[0]===side&&a[1]!==0&&a[1]!==11&&[[1,0],[-1,0],[0,1],[0,-1]].some(([dr,dc])=>legal(b,side,[Math.floor(i/10),i%10],[Math.floor(i/10)+dr,i%10+dc])));
+}
+function deploy(r,side,items){
+ if(!Array.isArray(items)||items.length!==40||r.ready[side])return false;
+ const seen=new Set(),n=Array(12).fill(0);
+ for(const item of items){
+  if(!Array.isArray(item)||item.length!==3)return false;
+  const [row,col,rank]=item;
+  if(!coord([row,col])||!Number.isInteger(rank)||rank<0||rank>11||!(side===0?row>=6:row<=3)||seen.has(row*10+col))return false;
+  seen.add(row*10+col);n[rank]++;
+ }
+ if(n.some((x,i)=>x!==counts[i]))return false;
+ for(const [row,col,rank] of items)r.board[row*10+col]=[side,rank];
+ r.ready[side]=true;return true;
+}
+function stMove(r,side,m){
+ if(!Array.isArray(m)||m.length!==2||!legal(r.board,side,m[0],m[1]))return false;
+ const p=key(m[0]),q=key(m[1]),a=r.board[p],b=r.board[q],was=r.known.has(p);
+ r.board[p]=null;r.known.delete(p);r.known.delete(q);
+ if(!b){r.board[q]=a;if(was||Math.abs(m[0][0]-m[1][0])+Math.abs(m[0][1]-m[1][1])>1)r.known.add(q);r.event=null}
+ else{
+  const x=a[1],y=b[1],v=y===0?1:y===11?(x===3?1:-1):x===1&&y===10?1:Math.sign(x-y);
+  r.event={attacker:x,defender:y,result:v};
+  if(v>=0){r.captured[b[0]][y]++;r.board[q]=null}
+  if(v<=0)r.captured[a[0]][x]++;
+  if(v>0){r.board[q]=a;r.known.add(q);if(y===0)r.winner=side}
+  else if(v<0)r.known.add(q);
+ }
+ if(r.winner===null&&!hasMove(r.board,1-side))r.winner=side;
+ if(r.winner===null&&r.moves.length>=599)r.draw=true;
+ return true;
+}
+function publicState(r,side){
+ const out={code:r.code,kind:r.kind,side,joined:!!r.tokens[1],turn:r.turn,revision:r.moves.length,ready:r.ready,winner:r.winner,draw:r.draw,closed:r.closed};
+ if(r.kind==="stratego"){
+  out.board=r.board.map((a,i)=>a?[a[0],a[0]===side||r.known.has(i)||r.winner!==null?a[1]:-1]:null);
+  out.captured=r.captured;out.event=r.event;out.last=r.moves.at(-1)||null;
+ }else out.moves=r.moves;
+ return out;
+}
+function shape(kind,m){
+ if(kind==="c4")return Number.isInteger(m)&&m>=0&&m<7;
+ if(kind==="go")return m===null||Number.isInteger(m)&&m>=0&&m<81;
+ if(kind==="morris")return Array.isArray(m)&&m.length===2&&(m[0]===null||Number.isInteger(m[0])&&m[0]>=0&&m[0]<24)&&Number.isInteger(m[1])&&m[1]>=0&&m[1]<24;
+ return Array.isArray(m)&&m.length===(kind==="chess"?4:3)&&m.every(Number.isInteger)&&Math.abs(m[0])<81&&m[1]>=0&&m[1]<(kind==="chess"?64:81)&&m.slice(2).every(x=>x>=0&&x<=14);
+}
+function handle(req,res,pathname){
+ if(!pathname.startsWith("/ratlla/"))return false;
+ const headers={"content-type":"application/json","cache-control":"no-store","access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"Content-Type"};
+ const send=(status,obj)=>{res.writeHead(status,headers);res.end(JSON.stringify(obj))};
+ if(req.method==="OPTIONS"){res.writeHead(204,headers);res.end();return true}
+ if(pathname==="/ratlla/health"&&req.method==="GET"){send(200,{ok:true,protocol:1});return true}
+ if(req.method!=="POST"){send(405,{error:"Mètode no disponible"});return true}
+ let body="",aborted=false;
+ req.on("data",chunk=>{if(aborted)return;body+=chunk;if(body.length>16000){aborted=true;send(413,{error:"Petició massa gran"});}});
+ req.on("end",()=>{
+ if(aborted)return;
+ try{
+  const m=JSON.parse(body),now=Date.now();
+  for(const [c,r] of rooms)if(now-r.touched>TTL)rooms.delete(c);
+  const action=pathname.slice(8);
+  if(action==="create"){
+   if(!kinds.has(m.kind))return send(400,{error:"Joc desconegut"});
+   if(rooms.size>=200)return send(503,{error:"Servidor ple"});
+   let code;do{code=crypto.randomBytes(3).toString("hex").toUpperCase()}while(rooms.has(code));
+   const r={code,kind:m.kind,tokens:[token(),null],turn:0,moves:[],ready:[false,false],winner:null,draw:false,closed:false,touched:now,board:Array(100).fill(null),known:new Set(),captured:[Array(12).fill(0),Array(12).fill(0)],event:null};
+   rooms.set(code,r);return send(200,{token:r.tokens[0],state:publicState(r,0)});
+  }
+  const r=rooms.get(String(m.code||"").toUpperCase());if(!r)return send(404,{error:"Sala no disponible"});
+  if(action==="join"){
+   if(r.tokens[1]||r.closed||r.kind!==m.kind)return send(409,{error:"Sala plena o d'un altre joc"});
+   r.tokens[1]=token();r.touched=now;return send(200,{token:r.tokens[1],state:publicState(r,1)});
+  }
+  const side=r.tokens.indexOf(m.token);if(side<0||!m.token)return send(403,{error:"Accés no vàlid"});
+  r.touched=now;
+  if(action==="leave"){r.closed=true;return send(200,{ok:true})}
+  if(action==="state")return send(200,{state:publicState(r,side)});
+  if(r.closed||!r.tokens[1])return send(409,{error:"Espera el rival"});
+  if(action==="setup"){
+   if(r.kind!=="stratego"||!deploy(r,side,m.items))return send(400,{error:"Formació incorrecta"});
+   return send(200,{state:publicState(r,side)});
+  }
+  if(action==="move"){
+   if(r.turn!==side||m.revision!==r.moves.length||r.winner!==null||r.draw||r.moves.length>=1000)return send(409,{error:"Torn o versió incorrectes"});
+   if(r.kind==="stratego"){
+    if(!r.ready.every(Boolean)||!stMove(r,side,m.move))return send(400,{error:"Moviment no vàlid"});
+   }else if(!shape(r.kind,m.move))return send(400,{error:"Moviment no vàlid"});
+   r.moves.push(m.move);r.turn=1-side;return send(200,{state:publicState(r,side)});
+  }
+  return send(404,{error:"Acció desconeguda"});
+ }catch(e){return send(400,{error:"Petició incorrecta"})}
+ });
+ return true;
+}
+module.exports={handle,legal,deploy,stMove,publicState};
