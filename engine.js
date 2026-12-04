@@ -184,16 +184,15 @@ function strategic(){
 }
  function glyph(t){
  const shapes=[
- '<path d="M5 11 13 17 20 5 27 17 35 11 31 29H9Z"/><path d="M9 34h22"/><circle cx="5" cy="8" r="2"/><circle cx="20" cy="3" r="2"/><circle cx="35" cy="8" r="2"/>',
- '<path d="M10 19 14 9 20 15 26 9 30 19 27 25H13Z"/><path d="M13 29h14M16 33h8"/>',
- '<path d="M10 33V17L16 7h15l3 5-6 7H17v14Z"/><path d="M18 10h8l-1 6h-8M17 25h10M10 33h21"/>',
- '<path d="M5 25Q6 10 20 5q14 5 15 20l-8 9H13Z"/><path d="M10 20q10-8 20 0-10 8-20 0Z"/><circle cx="20" cy="20" r="2"/>',
- '<path d="M20 5v30M20 12Q8 4 9 16q5 5 11 3M20 20q12-8 11 4-5 5-11 3M20 24Q7 16 9 28q5 5 11 3"/>',
- '<path d="M20 4 33 14 29 28 20 36 11 28 7 14Z"/><path d="M11 16 18 21 11 25M29 16l-7 5 7 4M20 8v6M20 27v5"/>',
- '<path d="M20 4 36 20 20 36 4 20Z"/><path d="M20 12 28 20 20 28 12 20Z"/><circle cx="20" cy="20" r="2"/>'];
+ '<path fill="currentColor" stroke="none" d="M5 11 13 17 20 7 27 17 35 11 31 28H9Z"/><path d="M9 33h22M11 28h18" stroke-width="2.7"/><g fill="currentColor" stroke="none"><circle cx="5" cy="8" r="2.7"/><circle cx="20" cy="4" r="2.7"/><circle cx="35" cy="8" r="2.7"/></g><path d="m20 19 2 3-2 3-2-3Z" fill="#573e18" stroke="none"/>',
+ '<path fill="currentColor" stroke="none" d="M20 3C10 12 13 20 18 24H11C4 22 3 16 7 12c-10 4-7 17 7 18l3-3v5l-5 3h16l-5-3v-5l3 3c14-1 17-14 7-18 4 4 3 10-4 12h-7c5-4 8-12-2-21Z"/><path d="M11 26h18" stroke-width="2.8"/><path d="M20 8v14" stroke="#674a23" opacity=".8"/>',
+ '<path fill="currentColor" stroke="none" d="m12 35 2-7 2-5-7 2-5-5 8-9 2-6 7 3 5-2 7 7 2 13-5 9Z"/><path d="M17 11 24 11 29 18 31 31M13 18l-3 3" stroke="#72501f" stroke-width="1.8"/><circle cx="17" cy="15" r="1.8" fill="#72501f" stroke="none"/><path d="M9 36h24" stroke-width="2.8"/>',
+ '<path d="M3 20Q20 5 37 20Q20 35 3 20Z" fill="currentColor" stroke="none"/><circle cx="20" cy="20" r="8" fill="#714e20" stroke="none"/><circle cx="20" cy="20" r="4.3" fill="currentColor" stroke="none"/><circle cx="22" cy="18" r="1.5" fill="#fff5cb" stroke="none"/><path d="m7 11 3-4m23 4-3-4M20 5V2m-13 27 3 4m23-4-3 4" stroke-width="2.1"/>',
+ '<path d="M20 36V8" stroke-width="2.5"/><path fill="currentColor" stroke="none" d="M20 4q-5 5 0 11 5-6 0-11ZM17 14Q6 8 7 18q3 7 11 5ZM23 14q11-6 10 4-3 7-11 5ZM17 24Q7 19 8 27q3 6 10 5ZM23 24q10-5 9 3-3 6-10 5Z"/><path d="m14 36 6-4 6 4" stroke-width="2"/>',
+ '<path fill="currentColor" stroke="none" d="M20 3 35 13 31 29 20 37 9 29 5 13Z"/><path d="M9 15 18 18 16 25 10 23ZM31 15 22 18 24 25 30 23Z" fill="#735122" stroke="none"/><path d="M20 8v8m0 11v5" stroke="#735122" stroke-width="2.6"/><path d="m13 13 7 3 7-3" stroke="#735122" stroke-width="1.6"/>',
+ '<path d="M20 3 36 20 20 37 4 20Z" fill="none" stroke-width="2.5"/><path d="M20 10 29 20 20 30 11 20Z" fill="currentColor" stroke="none"/><circle cx="20" cy="20" r="3.3" fill="#835b31" stroke="none"/>'];
  return '<svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+(shapes[Number.isInteger(t)&&t>=0&&t<6?t:6])+'</svg>';
 }
-
  const ai=strategic();
  return {types,symbols,roster,matrix,W,H,doors,walls,adj,home,neutral,side,coord,fresh,piece,setup,auto,actions,play,view,choose:ai.choose,rank:ai.rank,formation:ai.formation,destinations,glyph}
 }
