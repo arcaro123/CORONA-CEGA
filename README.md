@@ -83,3 +83,7 @@ Totes les accions legals s'avaluen en una, dues o tres hipòtesis d'identitats e
 Simulacions reproduïbles amb IA normal, dues formacions estratègiques i primer jugador alternat. Les 100 han acabat. 48 victòries blau, 37 granat i 15 empats; 50 captures del Rei, 34 fugides, 1 eliminació dels Hereus. Mitjana 66,87 torns, mediana 23,5; 13–338 torns. 382 captures, 546 inspeccions, 152 coronacions, 110 renúncies, 100 intents fallits. Resultats complets a `tests/results-*.json` i resum a `tests/summary-100.json`. Executa `node tests/benchmark.js 1 100 normal` per repetir la mostra. Motor de regles 1.8, que no ha canviat en 1.9. No són proves amb humans ni amb el nivell difícil.
 
 Validacions 1.9: motor Elo (idempotència, parelles, abandonament inicial, recuperació i error de guardat), protocol competitiu amb una partida completa, ocultació de fitxes, menú principal i transicions amb DOM simulat. Pendent de revisió visual en navegador real i prova de desplegament WSS públic de la nova versió.
+
+## Versió 2.0 — Atlas reial
+
+Fons vectorial cartogràfic amb paisatge medieval, medallons originals de gran contrast (corona, flor de lis, cavall, ull, espiga i màscara), revers uniforme, menús més clars i tauler adaptatiu de 9 × 13. Els controls i el motor de regles es mantenen. El portal Tot enllaça a la mateixa web del joc, sense duplicar el motor.
