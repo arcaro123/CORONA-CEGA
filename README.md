@@ -4,7 +4,7 @@
 
 [Jugar](https://arcaro123.github.io/CORONA-CEGA/)
 
-## Versió 1.8
+## Versió 1.9
 
 - Tauler neutre de 9 × 13, portes A7 i I7, murs simètrics.
 - 14 fitxes per jugador: 4 Hereus, 3 Cavallers, 2 Espies, 4 Camperols i 1 Assassí.
@@ -27,7 +27,7 @@ Pendent d'equilibratge amb jugadors humans.
 - Repeticions de fins a 20 partides completades al navegador, amb totes les identitats visibles només en les partides acabades.
 - Entrenador: compara una decisió real amb una alternativa heurística calculada amb la informació disponible en aquell moment; permet provar l'alternativa i una resposta del bot.
 - Estadístiques locals de resultats, captures i condicions de finalització. Animacions de desplaçament, revelació i coronació.
-- Client de multijugador amb sales privades i cua competitiva; servidor WebSocket autoritatiu amb Elo provisional en memòria. No cal compte ni hi ha xat. Les sales i l'Elo es perden en reiniciar el servidor. No hi ha reconnexió ni classificació persistent de moment.
+- Client de multijugador amb sales privades i cua competitiva; servidor WebSocket autoritatiu amb Elo inicialment provisional en memòria (substituït pel sistema de fitxer de la versió 1.9). No cal compte ni hi ha xat. Les sales es perden en reiniciar el servidor. Des de la versió 1.9 l'Elo es guarda en un fitxer; vegeu els requisits de persistència més avall. No hi ha reconnexió ni classificació persistent de moment.
 
 ## Activar multijugador per Internet
 
@@ -51,7 +51,7 @@ Proves efectuades: motor i deducció, tutorial, arxiu i reconstrucció de partid
 
 El fitxer `render.yaml` configura un servei web de prova gratuït a Frankfurt. L'allotjament requereix un compte que compleixi els requisits del proveïdor i l'aprovació del responsable del compte. Després del desplegament, obre l'adreça HTTPS que indiqui el servei: serveix el joc complet i connecta automàticament al WebSocket `/ws`. La web de GitHub Pages continua disponible; des d'allà també pots introduir l'adreça HTTPS del servei al vestíbul (es converteix a WSS automàticament). La salut del servei es comprova a `/health`. No hi ha xat, i no cal compartir dades personals per jugar en una sala privada.
 
-El pla gratuït pot suspendre el servei quan no hi ha trànsit i no ofereix persistència de les sales ni de l'Elo. No és un servei de producció garantit.
+El pla gratuït pot suspendre el servei quan no hi ha trànsit i no garanteix persistència de les sales ni del fitxer d'Elo entre desplegaments. No és un servei de producció garantit.
 
 ## Provar amb dos dispositius a la mateixa Wi-Fi
 
@@ -70,3 +70,16 @@ Redisseny visual de la cort reial: tauler neutre, fitxes amb revers uniforme, pa
 ## Novetats 1.8 — IA estratègica
 
 Totes les accions legals s'avaluen en una, dues o tres hipòtesis d'identitats enemigues, segons dificultat. El nivell difícil explora les set millors accions amb cerca selectiva de tres torns (acció, resposta i rèplica), considerant material, amenaces, defensa dels accessos, rutes de fugida, inspeccions i renúncies. Les hipòtesis utilitzen les observacions, les captures públiques i les categories compatibles, no les identitats rivals reals. Les respostes simulades són aproximacions en posicions hipotètiques. Desplegament estratègic en dificultat normal i difícil. Penalització de moviments repetitius i plans per obrir accessos bloquejats. No es canvien les regles.
+
+## Novetats 1.9
+
+- Menú principal independent: partides contra la IA, local, en línia, tutorial, repeticions, entrenador, estadístiques i reglament. Durant la partida només es mostren l'estat i les accions disponibles per a la fitxa seleccionada. No es mostren accions impossibles; els intents de captura no pressuposen la identitat rival.
+- Sis emblemes SVG originals amb abreviatura, i un revers uniforme per a totes les fitxes ocultes. Les regles no canvien.
+- Competició: Elo inicial 1000, K=24, càlcul al servidor i rangs Bronze, Plata, Or, Platí, Diamant i Gran Mestre. El servidor emparella prioritzant Elo proper entre els rivals disponibles, tria aleatòriament el primer jugador i només puntua partides competitives. No es permet una segona sessió simultània del mateix perfil. Cada resultat és idempotent, les partides privades no puntuen i un màxim de tres partides puntuables entre els mateixos perfils en 24 hores limita la repetició. Els abandonaments després del desplegament complet són derrota; si hi ha menys de 10 torns, el guanyador no rep punts i el jugador que abandona perd fins a 8 Elo. No hi ha garantia contra comptes alternatius o col·lusió: el perfil és un identificador pseudònim guardat al navegador, no un compte verificat.
+- Guardat atòmic de puntuacions i resultats al fitxer `server/data/ratings.json` per defecte. El fitxer no s'envia al client ni es versiona. En cas d'error d'escriptura no es concedeixen punts. Per a persistència real entre redesplegaments, cal un volum persistent i configurar `CC_RATING_FILE` amb una ruta dins d'aquest volum. Render gratuït no garanteix aquesta persistència; no s'ha contractat ni configurat cap servei de pagament. El servidor encara no té reconnexió a una partida interrompuda ni una classificació global.
+
+### 100 partides de prova
+
+Simulacions reproduïbles amb IA normal, dues formacions estratègiques i primer jugador alternat. Les 100 han acabat. 48 victòries blau, 37 granat i 15 empats; 50 captures del Rei, 34 fugides, 1 eliminació dels Hereus. Mitjana 66,87 torns, mediana 23,5; 13–338 torns. 382 captures, 546 inspeccions, 152 coronacions, 110 renúncies, 100 intents fallits. Resultats complets a `tests/results-*.json` i resum a `tests/summary-100.json`. Executa `node tests/benchmark.js 1 100 normal` per repetir la mostra. Motor de regles 1.8, que no ha canviat en 1.9. No són proves amb humans ni amb el nivell difícil.
+
+Validacions 1.9: motor Elo (idempotència, parelles, abandonament inicial, recuperació i error de guardat), protocol competitiu amb una partida completa, ocultació de fitxes, menú principal i transicions amb DOM simulat. Pendent de revisió visual en navegador real i prova de desplegament WSS públic de la nova versió.
