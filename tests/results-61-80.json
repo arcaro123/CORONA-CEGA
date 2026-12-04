@@ -1,0 +1,842 @@
+[
+  {
+    "n": 61,
+    "level": "normal",
+    "start": 0,
+    "winner": -1,
+    "reason": "60 torns consecutius sense captures.",
+    "turns": 256,
+    "move": 237,
+    "crown": 2,
+    "convert": 4,
+    "inspect": 13,
+    "capture": 20,
+    "failed": 6,
+    "types": [
+      9,
+      54,
+      34,
+      71,
+      54,
+      34
+    ],
+    "dead": [
+      [
+        0,
+        0,
+        4,
+        2,
+        4,
+        1
+      ],
+      [
+        0,
+        0,
+        2,
+        1,
+        3,
+        3
+      ]
+    ],
+    "firstCrown": 10,
+    "maxRepeat": 2
+  },
+  {
+    "n": 62,
+    "level": "normal",
+    "start": 1,
+    "winner": 1,
+    "reason": "El Rei ha arribat a una porta.",
+    "turns": 93,
+    "move": 76,
+    "crown": 1,
+    "convert": 4,
+    "inspect": 12,
+    "capture": 8,
+    "failed": 0,
+    "types": [
+      11,
+      6,
+      23,
+      24,
+      7,
+      22
+    ],
+    "dead": [
+      [
+        0,
+        0,
+        3,
+        0,
+        0,
+        2
+      ],
+      [
+        0,
+        0,
+        1,
+        1,
+        0,
+        1
+      ]
+    ],
+    "firstCrown": 39,
+    "maxRepeat": 2
+  },
+  {
+    "n": 63,
+    "level": "normal",
+    "start": 0,
+    "winner": 0,
+    "reason": "El Rei ha arribat a una porta.",
+    "turns": 19,
+    "move": 15,
+    "crown": 2,
+    "convert": 0,
+    "inspect": 2,
+    "capture": 0,
+    "failed": 0,
+    "types": [
+      9,
+      4,
+      0,
+      4,
+      0,
+      2
+    ],
+    "dead": [
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "firstCrown": 9,
+    "maxRepeat": 1
+  },
+  {
+    "n": 64,
+    "level": "normal",
+    "start": 1,
+    "winner": 1,
+    "reason": "El Rei rival ha estat capturat.",
+    "turns": 15,
+    "move": 11,
+    "crown": 1,
+    "convert": 0,
+    "inspect": 3,
+    "capture": 1,
+    "failed": 0,
+    "types": [
+      3,
+      3,
+      0,
+      3,
+      1,
+      5
+    ],
+    "dead": [
+      [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "firstCrown": 8,
+    "maxRepeat": 1
+  },
+  {
+    "n": 65,
+    "level": "normal",
+    "start": 0,
+    "winner": 0,
+    "reason": "El Rei rival ha estat capturat.",
+    "turns": 39,
+    "move": 33,
+    "crown": 2,
+    "convert": 1,
+    "inspect": 3,
+    "capture": 3,
+    "failed": 0,
+    "types": [
+      5,
+      5,
+      3,
+      9,
+      3,
+      14
+    ],
+    "dead": [
+      [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    ],
+    "firstCrown": 13,
+    "maxRepeat": 1
+  },
+  {
+    "n": 66,
+    "level": "normal",
+    "start": 1,
+    "winner": 0,
+    "reason": "El Rei rival ha estat capturat.",
+    "turns": 114,
+    "move": 99,
+    "crown": 2,
+    "convert": 2,
+    "inspect": 11,
+    "capture": 9,
+    "failed": 2,
+    "types": [
+      9,
+      8,
+      26,
+      31,
+      30,
+      10
+    ],
+    "dead": [
+      [
+        0,
+        0,
+        1,
+        1,
+        4,
+        0
+      ],
+      [
+        1,
+        0,
+        1,
+        1,
+        0,
+        0
+      ]
+    ],
+    "firstCrown": 12,
+    "maxRepeat": 2
+  },
+  {
+    "n": 67,
+    "level": "normal",
+    "start": 0,
+    "winner": 0,
+    "reason": "El Rei rival ha estat capturat.",
+    "turns": 77,
+    "move": 62,
+    "crown": 2,
+    "convert": 1,
+    "inspect": 12,
+    "capture": 2,
+    "failed": 1,
+    "types": [
+      6,
+      6,
+      19,
+      24,
+      16,
+      6
+    ],
+    "dead": [
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        1,
+        0,
+        0,
+        0
+      ]
+    ],
+    "firstCrown": 9,
+    "maxRepeat": 2
+  },
+  {
+    "n": 68,
+    "level": "normal",
+    "start": 1,
+    "winner": 0,
+    "reason": "El Rei rival ha estat capturat.",
+    "turns": 48,
+    "move": 40,
+    "crown": 1,
+    "convert": 1,
+    "inspect": 6,
+    "capture": 2,
+    "failed": 0,
+    "types": [
+      3,
+      4,
+      4,
+      17,
+      2,
+      18
+    ],
+    "dead": [
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        1,
+        0,
+        0,
+        0
+      ]
+    ],
+    "firstCrown": 35,
+    "maxRepeat": 2
+  },
+  {
+    "n": 69,
+    "level": "normal",
+    "start": 0,
+    "winner": 1,
+    "reason": "El Rei rival ha estat capturat.",
+    "turns": 102,
+    "move": 87,
+    "crown": 2,
+    "convert": 4,
+    "inspect": 9,
+    "capture": 6,
+    "failed": 1,
+    "types": [
+      9,
+      8,
+      25,
+      24,
+      22,
+      14
+    ],
+    "dead": [
+      [
+        1,
+        0,
+        2,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        0,
+        0,
+        2
+      ]
+    ],
+    "firstCrown": 8,
+    "maxRepeat": 1
+  },
+  {
+    "n": 70,
+    "level": "normal",
+    "start": 1,
+    "winner": 0,
+    "reason": "El Rei rival ha estat capturat.",
+    "turns": 30,
+    "move": 25,
+    "crown": 2,
+    "convert": 0,
+    "inspect": 3,
+    "capture": 1,
+    "failed": 0,
+    "types": [
+      2,
+      4,
+      7,
+      5,
+      2,
+      10
+    ],
+    "dead": [
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "firstCrown": 10,
+    "maxRepeat": 1
+  },
+  {
+    "n": 71,
+    "level": "normal",
+    "start": 0,
+    "winner": 0,
+    "reason": "El Rei rival ha estat capturat.",
+    "turns": 59,
+    "move": 49,
+    "crown": 1,
+    "convert": 2,
+    "inspect": 7,
+    "capture": 3,
+    "failed": 0,
+    "types": [
+      3,
+      4,
+      10,
+      16,
+      4,
+      22
+    ],
+    "dead": [
+      [
+        0,
+        0,
+        1,
+        0,
+        0,
+        1
+      ],
+      [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "firstCrown": 42,
+    "maxRepeat": 2
+  },
+  {
+    "n": 72,
+    "level": "normal",
+    "start": 1,
+    "winner": 1,
+    "reason": "El Rei ha arribat a una porta.",
+    "turns": 41,
+    "move": 33,
+    "crown": 2,
+    "convert": 1,
+    "inspect": 5,
+    "capture": 1,
+    "failed": 0,
+    "types": [
+      11,
+      5,
+      3,
+      10,
+      3,
+      9
+    ],
+    "dead": [
+      [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "firstCrown": 8,
+    "maxRepeat": 1
+  },
+  {
+    "n": 73,
+    "level": "normal",
+    "start": 0,
+    "winner": -1,
+    "reason": "60 torns consecutius sense captures.",
+    "turns": 179,
+    "move": 157,
+    "crown": 1,
+    "convert": 4,
+    "inspect": 17,
+    "capture": 8,
+    "failed": 4,
+    "types": [
+      3,
+      28,
+      30,
+      42,
+      51,
+      25
+    ],
+    "dead": [
+      [
+        0,
+        0,
+        2,
+        0,
+        1,
+        1
+      ],
+      [
+        0,
+        0,
+        1,
+        1,
+        0,
+        2
+      ]
+    ],
+    "firstCrown": 13,
+    "maxRepeat": 1
+  },
+  {
+    "n": 74,
+    "level": "normal",
+    "start": 1,
+    "winner": 1,
+    "reason": "El Rei ha arribat a una porta.",
+    "turns": 21,
+    "move": 18,
+    "crown": 2,
+    "convert": 0,
+    "inspect": 1,
+    "capture": 0,
+    "failed": 1,
+    "types": [
+      8,
+      4,
+      0,
+      4,
+      2,
+      3
+    ],
+    "dead": [
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "firstCrown": 10,
+    "maxRepeat": 1
+  },
+  {
+    "n": 75,
+    "level": "normal",
+    "start": 0,
+    "winner": 1,
+    "reason": "El Rei ha arribat a una porta.",
+    "turns": 18,
+    "move": 14,
+    "crown": 2,
+    "convert": 0,
+    "inspect": 2,
+    "capture": 0,
+    "failed": 0,
+    "types": [
+      9,
+      4,
+      0,
+      3,
+      0,
+      2
+    ],
+    "dead": [
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "firstCrown": 8,
+    "maxRepeat": 1
+  },
+  {
+    "n": 76,
+    "level": "normal",
+    "start": 1,
+    "winner": 1,
+    "reason": "El Rei rival ha estat capturat.",
+    "turns": 15,
+    "move": 13,
+    "crown": 1,
+    "convert": 0,
+    "inspect": 1,
+    "capture": 1,
+    "failed": 0,
+    "types": [
+      3,
+      2,
+      0,
+      3,
+      1,
+      6
+    ],
+    "dead": [
+      [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "firstCrown": 8,
+    "maxRepeat": 1
+  },
+  {
+    "n": 77,
+    "level": "normal",
+    "start": 0,
+    "winner": 1,
+    "reason": "El Rei rival ha estat capturat.",
+    "turns": 20,
+    "move": 16,
+    "crown": 1,
+    "convert": 0,
+    "inspect": 3,
+    "capture": 1,
+    "failed": 0,
+    "types": [
+      4,
+      2,
+      0,
+      4,
+      1,
+      9
+    ],
+    "dead": [
+      [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "firstCrown": 9,
+    "maxRepeat": 1
+  },
+  {
+    "n": 78,
+    "level": "normal",
+    "start": 1,
+    "winner": -1,
+    "reason": "60 torns consecutius sense captures.",
+    "turns": 60,
+    "move": 51,
+    "crown": 1,
+    "convert": 0,
+    "inspect": 8,
+    "capture": 0,
+    "failed": 1,
+    "types": [
+      0,
+      3,
+      9,
+      20,
+      10,
+      18
+    ],
+    "dead": [
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "firstCrown": 10,
+    "maxRepeat": 1
+  },
+  {
+    "n": 79,
+    "level": "normal",
+    "start": 0,
+    "winner": -1,
+    "reason": "60 torns consecutius sense captures.",
+    "turns": 292,
+    "move": 263,
+    "crown": 1,
+    "convert": 4,
+    "inspect": 24,
+    "capture": 17,
+    "failed": 2,
+    "types": [
+      10,
+      43,
+      49,
+      88,
+      63,
+      39
+    ],
+    "dead": [
+      [
+        0,
+        0,
+        5,
+        2,
+        4,
+        1
+      ],
+      [
+        0,
+        0,
+        2,
+        1,
+        0,
+        2
+      ]
+    ],
+    "firstCrown": 10,
+    "maxRepeat": 2
+  },
+  {
+    "n": 80,
+    "level": "normal",
+    "start": 1,
+    "winner": 0,
+    "reason": "El Rei ha arribat a una porta.",
+    "turns": 20,
+    "move": 16,
+    "crown": 1,
+    "convert": 1,
+    "inspect": 2,
+    "capture": 1,
+    "failed": 0,
+    "types": [
+      5,
+      3,
+      5,
+      2,
+      0,
+      5
+    ],
+    "dead": [
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ]
+    ],
+    "firstCrown": 6,
+    "maxRepeat": 1
+  }
+]
