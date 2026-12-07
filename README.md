@@ -87,3 +87,7 @@ Validacions 1.9: motor Elo (idempotència, parelles, abandonament inicial, recup
 ## Versió 2.0 — Atlas reial
 
 Fons vectorial cartogràfic amb paisatge medieval, medallons originals de gran contrast (corona, flor de lis, cavall, ull, espiga i màscara), revers uniforme, menús més clars i tauler adaptatiu de 9 × 13. Els controls i el motor de regles es mantenen. El portal Tot enllaça a la mateixa web del joc, sense duplicar el motor.
+
+## Versió 2.5 — Aprendre jugant
+
+Tutorial de dotze passos curts, amb exercicis reals del motor, taulers reduïts, progrés, indicacions visuals i explicacions sense coordenades. El panell de la fitxa seleccionada mostra moviment, captures permeses i rol estratègic. Els moviments i intents de captura es fan directament al tauler; la inspecció de l'Espia té un selector i marques blaves. Les revelacions identifiquen explícitament l'atacant i el defensor i mostren un minimapa de les caselles afectades. Les marques públiques de l'última acció continuen visibles després d'ocultar les fitxes. L'avís central de coronació és visible per als dos bàndols sense mostrar la posició del Rei rival. Regles, IA i servidor competitiu sense modificacions. Proves dels dotze passos i de la interfície amb DOM i connexió simulats; pendent de prova visual en navegador real i WSS públic.
