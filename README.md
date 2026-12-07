@@ -103,3 +103,11 @@ Tutorial de dotze passos curts, amb exercicis reals del motor, taulers reduïts,
 ## Versió 3.1 — Tauler final
 
 En acabar una partida, «Veure el tauler · Revelar fitxes» mostra totes les fitxes supervivents dels dos bàndols, també en derrota i empat. El servidor només envia el tauler complet després d'un resultat definitiu; per compatibilitat amb el servidor anterior es pot reconstruir el tauler final des de la repetició ja disponible. Desfer en pràctica restaura l'ocultació. Proves de protocol amb una partida completa i del renderitzat simulat; pendent de desplegament públic i prova visual real.
+
+## Versió 3.2 — Revenja, desafiaments i temps
+
+- Revenja en línia: acceptació dels dos jugadors, mateix codi, desplegament nou i primer torn alternat. Una revenja competitiva passa a privada si la parella ja no és elegible per puntuar. El tauler final es conserva si el rival marxa.
+- Vuit desafiaments, sis d'una acció i dos de diverses accions amb respostes preparades; progrés local i pistes. Solucions validades pel motor. No afecten les estadístiques.
+- Animacions de final diferenciades per sortida, captura del Rei, eliminació dels Hereus i temps. Respecten reducció de moviment del dispositiu.
+- Rellotge: sense límit, 3, 5, 10, 15 o 20 minuts per jugador; el creador de la sala privada tria el temps. Competitiva: 10 minuts. Pausa en revelacions i canvis de jugador locals; no s'aplica en pràctica ni assistència. El servidor valida el temps en línia. La connexió en línia no s'ha verificat en un desplegament públic real.
+- Banc de proves Mestre contra Difícil: `node tests/master-vs-hard.js 0 100` i workflow `CORONA CEGA - 100 partides IA` amb 10 lots; resultats a l'artefacte JSON i al resum de GitHub Actions. No s'ha afirmat cap superioritat abans de completar l'execució. Proves de protocol i DOM simulats superades; pendent revisió visual en mòbil i desplegament.
