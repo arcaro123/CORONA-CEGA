@@ -1,0 +1,49 @@
+name: CORONA CEGA - 100 partides IA
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/master-vs-hard.yml'
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        start: [0, 10, 20, 30, 40, 50, 60, 70, 80, 90]
+    steps:
+      - uses: actions/checkout@v4
+      - run: node tests/master-vs-hard.js ${{ matrix.start }} 10 batch-${{ matrix.start }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: batch-${{ matrix.start }}
+          path: batch-${{ matrix.start }}.json
+  report:
+    needs: benchmark
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: batch-*
+          path: batches
+          merge-multiple: true
+      - name: Aggregate and validate
+        run: |
+          node - <<'NODE'
+          const fs=require('node:fs');
+          const {summarize}=require('./tests/master-vs-hard');
+          const rows=fs.readdirSync('batches').flatMap(f=>JSON.parse(fs.readFileSync('batches/'+f,'utf8')).matches).sort((a,b)=>a.id-b.id);
+          if(rows.length!==100||rows.some((r,i)=>r.id!==i)) throw Error('Expected 100 distinct games');
+          const summary=summarize(rows);
+          fs.writeFileSync('master-vs-hard-results.json',JSON.stringify({summary,matches:rows},null,2));
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## Resultats de les 100 partides\n\n'+Object.entries(summary).map(([k,v])=>'- '+k+': '+v).join('\n')+'\n');
+          console.log(summary);
+          NODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: master-vs-hard-results
+          path: master-vs-hard-results.json
