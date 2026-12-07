@@ -19,23 +19,54 @@ function extras(E){
  function review(){let sel=$("reviewMatch");sel.replaceChildren();matches.forEach((m,i)=>{let o=document.createElement("option");o.value=i;o.textContent=new Date(m.date).toLocaleDateString("ca")+" · "+m.mode+" · "+m.turns+" torns";sel.append(o)});if(matches.length)pickMatch();else{$("reviewBoard").textContent="Acaba una partida per desbloquejar la repetició i l'entrenador.";$("reviewCoach").replaceChildren()}$("reviewDialog").showModal()}
  function statistics(){let el=$("statBody");el.replaceChildren();let grid=document.createElement("div");grid.className="stat-grid";for(let [n,v] of [["Partides",stats.games],["Victòries individuals",stats.win],["Derrotes individuals",stats.loss],["Empats totals",stats.draw],["Partides locals",stats.local],["Fitxes capturades",stats.captures]]){let b=document.createElement("div");b.className="stat-tile";div(b,String(v),"sectiontitle");div(b,n,"muted");grid.append(b)}el.append(grid);div(el,"Resultats locals: blau "+stats.blue+" · granat "+stats.red,"muted");for(let [k,v] of Object.entries(stats.ways))div(el,k+" · "+v,"event");$("statDialog").showModal()}
  const lessons=[
- {title:"Hereu i Rei",text:"Selecciona l'Hereu E9 i mou-lo una casella en creu fins a E8.",t:1,i:40,j:49,kind:"move"},
- {title:"Cavaller",text:"Mou el Cavaller una casella diagonal: E9 → F8.",t:2,i:40,j:50,kind:"move"},
- {title:"Espia",text:"Mou l'Espia dues caselles en línia recta: E9 → G9.",t:3,i:40,j:42,kind:"move"},
- {title:"Camperol",text:"Mou el Camperol en diagonal: E9 → F8.",t:4,i:40,j:50,kind:"move"},
- {title:"Assassí",text:"L'Assassí captura qualsevol categoria. Captura l'Espia a F8.",t:5,i:40,j:50,enemy:3,kind:"move"},
- {title:"Captura fallida",text:"Intenta capturar el Cavaller de F8 amb un Camperol. Les dues fitxes sobreviuen i es revelen temporalment. El Cavaller podrà capturar el Camperol al seu torn si vol.",t:4,i:40,j:50,enemy:2,kind:"move"},
- {title:"Sense captura",text:"Ataca l’Espia de F8 amb un Hereu des de F9. Cap dels dos pot capturar l’altre.",t:1,i:41,j:50,enemy:3,kind:"move"},
- {title:"Inspecció",text:"Selecciona l'Espia i inspecciona el rival a G9 amb el botó especial. Recorda la identitat.",t:3,i:40,j:42,enemy:1,kind:"inspect"},
- {title:"Coronació",text:"Coronar és secret i consumeix un torn. Selecciona l'Hereu E9 i prem Coronar.",t:1,i:40,kind:"crown"},
- {title:"Renúncia",text:"Tens un Cavaller capturat. Selecciona l'Hereu i transforma'l en Cavaller.",t:1,i:40,kind:"convert",convert:2},
- {title:"Fugida",text:"Porta el Rei des de B7 fins a A7 per guanyar.",t:0,i:55,j:54,kind:"move"}
+ {title:"Com es guanya?",text:"Tens quatre Hereus. Converteix-ne un en Rei i porta'l a una porta daurada.",tip:"També guanyes si captures el Rei rival o tots els seus Hereus abans que es coroni.",kind:"intro"},
+ {title:"Prepara les fitxes",text:"Toca la casella daurada per col·locar l'últim Hereu.",tip:"Pots col·locar les 14 fitxes a qualsevol casella de les tres files del teu costat. El rival no en veu les identitats.",kind:"deploy",t:1},
+ {title:"Mou un Hereu",text:"Toca l'Hereu blau i després la casella amb el punt verd.",tip:"L'Hereu i el Rei es mouen una casella en creu, mai en diagonal.",t:1,i:58,j:49,kind:"move",success:"Molt bé! Moure una fitxa consumeix el torn."},
+ {title:"Mou un Cavaller",text:"Toca el Cavaller i mou-lo al punt verd en diagonal.",tip:"El Cavaller només es mou una casella en diagonal. És una de les peces que poden capturar el Rei.",t:2,i:40,j:50,kind:"move",success:"Correcte! El Cavaller no es mou en línia recta."},
+ {title:"Mou un Camperol",text:"Toca el Camperol i avança cap al punt verd.",tip:"Pot moure una casella en qualsevol direcció. Pot capturar Hereus, però no el Rei.",t:4,i:40,j:48,kind:"move",success:"Correcte! També pot moure's en diagonal."},
+ {title:"Mou un Espia",text:"Toca l'Espia i desplaça'l dues caselles pel camí marcat.",tip:"Una casella en qualsevol direcció, o dues en línia recta, sense saltar fitxes ni murs.",t:3,i:40,j:42,kind:"move",success:"Correcte! És la fitxa amb més mobilitat."},
+ {title:"Captura una fitxa",text:"Toca l'Assassí blau i després la fitxa granat marcada.",tip:"L'Assassí es mou una casella en qualsevol direcció i pot capturar totes les categories.",t:5,i:40,j:50,enemy:3,kind:"move",success:"Has capturat un Espia! L'Assassí ocupa la seva casella."},
+ {title:"Un intent sense captura",text:"Toca el Camperol i intenta capturar la fitxa granat.",tip:"No saps quina categoria té una fitxa enemiga fins que es revela.",t:4,i:40,j:50,enemy:2,kind:"move",success:"Era un Cavaller! El Camperol no el pot capturar. Tots dos continuen al tauler i ara és el torn del rival."},
+ {title:"Descobreix una identitat",text:"Toca l'Espia i després la fitxa granat amb la marca blava.",tip:"Inspecciona en línia recta fins a la primera fitxa rival, sense travessar murs ni altres fitxes. Consumeix un torn.",t:3,i:40,j:42,enemy:1,kind:"inspect",success:"Has descobert un Hereu! Recorda quina fitxa era: tornarà a quedar oculta."},
+ {title:"Corona un Hereu",text:"Toca l'Hereu i prem «Coronar».",tip:"Només es pot coronar un Hereu a la zona neutral i fora de la fila central. La identitat del Rei és secreta.",t:1,i:40,kind:"crown",success:"Ja tens un Rei! Porta'l fins a una de les dues portes."},
+ {title:"Renuncia al tron",text:"Toca l'Hereu i prem «Convertir en Cavaller».",tip:"Pots transformar fins a dos Hereus en categories de fitxes pròpies capturades. Conserva almenys un Hereu si encara no tens Rei.",t:1,i:40,kind:"convert",convert:2,success:"L'Hereu ara és un Cavaller. La transformació es manté en secret."},
+ {title:"Escapa amb el Rei",text:"Toca el Rei blau i després la porta daurada marcada.",tip:"Quan el teu Rei arriba a una porta, guanyes la partida.",t:0,i:55,j:54,kind:"move",success:"Victòria! Ja coneixes les mecàniques essencials de Corona Cega."}
  ];
+ let lessonDone=false,deploy=[],deployTarget=-1;
  function tutorial(){lesson=0;loadLesson();$("tutorialDialog").showModal()}
- function loadLesson(){let l=lessons[lesson];trial=E.fresh();trial.board[l.i]=E.piece(0,l.t,"lesson");trial.board[10]=E.piece(1,1,"other");trial.board[100]=E.piece(0,1,"own");if(l.enemy!==undefined)trial.board[l.j]=E.piece(1,l.enemy,"target");if(l.convert)trial.pool[0][l.convert]=1;if(l.t===0)trial.crowned[0]=true;origin=-1;$("lessonTitle").textContent=(lesson+1)+"/"+lessons.length+" · "+l.title;$("lessonText").textContent=l.text;$("lessonFeedback").textContent="";$("lessonNext").disabled=true;drawLesson()}
- function drawLesson(){let l=lessons[lesson],legal=E.actions(trial).filter(a=>a.i===origin&&a.kind==="move").map(a=>a.j);mini($("lessonBoard"),trial,i=>{if(i===l.i){origin=i;drawLesson();return}if(origin===l.i&&l.kind==="move"&&i===l.j)lessonAction({kind:"move",i:l.i,j:i});else $("lessonFeedback").textContent="Prova el moviment indicat."},origin,legal);let a=$("lessonActions");a.replaceChildren();if(origin===l.i&&l.kind!=="move"){btn(a,l.kind==="inspect"?"Inspeccionar "+E.coord(l.j):l.kind==="crown"?"Coronar":"Renunciar a Cavaller",()=>lessonAction({kind:l.kind,i:l.i,...(l.j!==undefined?{j:l.j}:{}),...(l.convert?{t:l.convert}:{})}),"primary")}}
- function lessonAction(a){if(!E.play(trial,a)){$("lessonFeedback").textContent="Acció no vàlida.";return}mini($("lessonBoard"),trial);$("lessonActions").replaceChildren();$("lessonFeedback").textContent="Correcte! "+(trial.reveal?.result||trial.log[0]);$("lessonNext").disabled=false}
- $("lessonNext").onclick=()=>{if(lesson===lessons.length-1){$("tutorialDialog").close();return}lesson++;loadLesson()};$("lessonReset").onclick=loadLesson;
+ function loadLesson(){
+  let l=lessons[lesson];trial=E.fresh();origin=-1;lessonDone=l.kind==="intro";deploy=[];deployTarget=-1;
+  if(l.kind==="deploy"){let all=E.formation(0,"normal");let k=all.findIndex(p=>p.t===1);deployTarget=all[k].i;deploy=all.filter((p,i)=>i!==k);for(let p of deploy)trial.board[p.i]=E.piece(0,p.t,"deploy-"+p.i)}
+  else if(l.kind!=="intro"){trial.board[l.i]=E.piece(0,l.t,"lesson");trial.board[10]=E.piece(1,1,"other");trial.board[100]=E.piece(0,1,"own");if(l.enemy!==undefined)trial.board[l.j]=E.piece(1,l.enemy,"target");if(l.convert)trial.pool[0][l.convert]=1;if(l.t===0)trial.crowned[0]=true}
+  $("lessonTitle").textContent=l.title;$("lessonStep").textContent="Pas "+(lesson+1)+" de "+lessons.length;$("lessonProgress").style.width=((lesson+1)/lessons.length*100)+"%";$("lessonText").textContent=l.text;$("lessonTip").textContent=l.tip;$("lessonFeedback").textContent="";$("lessonFeedback").className="lesson-feedback";$("lessonNext").disabled=!lessonDone;$("lessonNext").textContent=l.kind==="intro"?"Començar":lesson===lessons.length-1?"Acabar tutorial":"Següent";$("lessonPrev").disabled=lesson===0;drawLesson()
+ }
+ function tutorialToken(parent,t,s){let token=div(parent,"","review-token p"+s);token.innerHTML=E.glyph(t)}
+ function drawLesson(){
+  let l=lessons[lesson],parent=$("lessonBoard"),actions=$("lessonActions");parent.replaceChildren();actions.replaceChildren();
+  if(l.kind==="intro"){let diagram=div(parent,"","lesson-intro");for(let [t,txt] of [[1,"Hereu"],[0,"Rei"],[null,"Porta"]]){if(diagram.children.length)div(diagram,"→","lesson-arrow");let col=div(diagram,"","lesson-intro-step");if(t===null)div(col,"⌑","lesson-door");else tutorialToken(col,t,0);div(col,txt,"lesson-intro-label")}return}
+  let x0=0,x1=E.W-1,y0=E.H-3,y1=E.H-1;
+  if(l.kind!=="deploy"){let xs=[l.i%E.W],ys=[Math.floor(l.i/E.W)];if(l.j!==undefined){xs.push(l.j%E.W);ys.push(Math.floor(l.j/E.W))}x0=Math.max(0,Math.min(...xs)-2);x1=Math.min(E.W-1,Math.max(...xs)+2);y0=Math.max(0,Math.min(...ys)-2);y1=Math.min(E.H-1,Math.max(...ys)+2)}
+  let board=div(parent,"","review-board lesson-board");board.style.gridTemplateColumns="repeat("+(x1-x0+1)+",minmax(0,1fr))";board.style.setProperty("--lesson-cols",String(x1-x0+1));
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){let i=y*E.W+x,p=trial.board[i],wall=E.walls.has(i),door=E.doors.includes(i);
+   let c=btn(board,"",()=>lessonClick(i),"review-cell "+((x+y)%2?"dark":"light"));c.disabled=lessonDone||wall;c.classList.toggle("wall",wall);c.classList.toggle("door",door);
+   let selectHint=!lessonDone&&l.kind!=="deploy"&&origin<0&&i===l.i,targetHint=!lessonDone&&(l.kind==="deploy"?i===deployTarget:origin===l.i&&i===l.j);
+   c.classList.toggle("lesson-focus",selectHint);c.classList.toggle("selected",origin===i&&!lessonDone);c.classList.toggle("lesson-target",targetHint);c.classList.toggle("lesson-inspect",targetHint&&l.kind==="inspect");c.classList.toggle("lesson-attack",targetHint&&l.kind==="move"&&!!p);
+   c.setAttribute("aria-label",selectHint?"Selecciona "+names[l.t]:targetHint?"Objectiu de l'exercici":p?p.s===0?names[p.t]:"Fitxa rival oculta":door?"Porta":"Casella");
+   if(p)tutorialToken(c,p.s===0?p.t:null,p.s);else if(door)div(c,"⌑","lesson-gate");
+   if(selectHint)div(c,"1","lesson-number");if(targetHint)div(c,p?"2":"●","lesson-number target-number");
+  }
+  if(!lessonDone&&origin===l.i&&l.kind==="crown")btn(actions,"Coronar",()=>lessonAction({kind:"crown",i:l.i}),"primary");
+  if(!lessonDone&&origin===l.i&&l.kind==="convert")btn(actions,"Convertir en Cavaller",()=>lessonAction({kind:"convert",i:l.i,t:l.convert}),"primary")
+ }
+ function lessonClick(i){if(lessonDone)return;let l=lessons[lesson];
+  if(l.kind==="deploy"){if(i!==deployTarget){$("lessonFeedback").textContent="Toca la casella daurada.";return}let all=[...deploy,{i,t:1}];E.setup(trial,0,all);finishLesson("Les 14 fitxes estan preparades!");return}
+  if(i===l.i){origin=i;$("lessonFeedback").textContent=l.kind==="crown"||l.kind==="convert"?"Ara prem el botó daurat.":"Ara toca la casella marcada.";drawLesson();return}
+  if(origin===l.i&&i===l.j&&(l.kind==="move"||l.kind==="inspect")){lessonAction({kind:l.kind,i:l.i,j:i});return}
+  $("lessonFeedback").textContent=origin<0?"Comença tocant la fitxa blava destacada.":"Toca l’objectiu marcat."
+ }
+ function finishLesson(message){lessonDone=true;drawLesson();$("lessonFeedback").className="lesson-feedback success";$("lessonFeedback").textContent=message;$("lessonNext").disabled=false}
+ function lessonAction(a){if(lessonDone)return;if(!E.play(trial,a)){$("lessonFeedback").textContent="Prova l’acció marcada.";return}finishLesson(lessons[lesson].success)}
+ $("lessonNext").onclick=()=>{if(!lessonDone)return;if(lesson===lessons.length-1){save("cc.tutorial.completed",true);$("tutorialDialog").close();return}lesson++;loadLesson()};$("lessonReset").onclick=loadLesson;$("lessonPrev").onclick=()=>{if(lesson>0){lesson--;loadLesson()}};
  $("reviewMatch").onchange=pickMatch;$("reviewPrev").onclick=()=>{if(step>0){step--;reviewRender()}};$("reviewNext").onclick=()=>{if(step<frames.length-1){step++;reviewRender()}};$("reviewRange").oninput=e=>{step=Number(e.target.value);reviewRender()};
  for(let b of document.querySelectorAll("[data-close]"))b.onclick=()=>$(b.dataset.close).close();
  return {start,record,complete,abandon,review,statistics,tutorial,reconstruct};
