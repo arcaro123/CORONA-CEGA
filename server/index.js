@@ -13,7 +13,7 @@ function service(E,random,ranked,identify=x=>x,now=()=>Date.now()){
  const info=(c,msg)=>send(c,{kind:"info",msg});
  const err=(c,msg)=>send(c,{kind:"error",msg});
  function clean(c){let n=queue.indexOf(c);if(n>=0)queue.splice(n,1);if(c.room){let r=c.room;rooms.delete(r.code);stopClock(r);
-  if(r.started&&r.g.winner===null&&r.competitive){r.g.winner=1-c.side;r.g.reason="El rival ha abandonat la partida.";r.forfeit=true;broadcast(r,null)}
+  if(r.started&&r.g.winner===null&&r.competitive){r.g.winner=1-c.side;r.g.reason="El rival ha abandonat la partida.";r.forfeit=true;r.awaiting.clear();broadcast(r,null)}
   for(let x of r.clients){x.room=null;if(x!==c&&!(r.started&&r.g.winner!==null))send(x,{kind:"closed",msg:"El rival ha marxat de la sala."})}c.room=null}}
  function disconnect(c){clean(c);if(c.token&&sessions.get(c.token)===c)sessions.delete(c.token)}
  function create(c,competitive=false,minutes=0){let code;do{code=random().slice(0,8).toUpperCase()}while(rooms.has(code));let r={code,competitive,clients:[c],g:E.fresh(),ready:[false,false],initial:null,actions:[],id:"online-"+random()+"-"+(++sequence),date:new Date().toISOString(),started:false,awaiting:new Set(),minutes:competitive?10:clockMinutes(minutes),remaining:[0,0],activeSince:null,rematch:new Set(),first:0};rooms.set(code,r);c.room=r;c.side=0;send(c,{kind:"waiting",code,competitive});return r}
