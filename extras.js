@@ -96,7 +96,7 @@ function extras(E){
  function challenge(){let next=challenges.findIndex((_,i)=>!passed.includes(i));loadChallenge(next<0?0:next);$("challengeDialog").showModal()}
  $("challengePrev").onclick=()=>loadChallenge(challengeIndex-1);$("challengeReset").onclick=()=>loadChallenge(challengeIndex);$("challengeNext").onclick=()=>challengeIndex===challenges.length-1?$("challengeDialog").close():loadChallenge(challengeIndex+1);
  $("challengeHint").onclick=()=>{let a=challenges[challengeIndex].solution;challengeOrigin=a.i;challengeMode=a.kind==="inspect"?"inspect":"move";drawChallenge();$("challengeFeedback").textContent="Prova amb la fitxa destacada."};
- function finishExternal(g){if(current){complete(current,g);current=null}}
+ function finishExternal(g){if(current){current.final={winner:g.winner,reason:g.reason};complete(current,g);current=null}}
  $("reviewMatch").onchange=pickMatch;$("reviewPrev").onclick=()=>{if(step>0){step--;reviewRender()}};$("reviewNext").onclick=()=>{if(step<frames.length-1){step++;reviewRender()}};$("reviewRange").oninput=e=>{step=Number(e.target.value);reviewRender()};
  for(let b of document.querySelectorAll("[data-close]"))b.onclick=()=>$(b.dataset.close).close();
  return {start,record,complete,abandon,review,statistics,tutorial,reconstruct,challenge,finishExternal};
