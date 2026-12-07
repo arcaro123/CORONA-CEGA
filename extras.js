@@ -50,10 +50,10 @@ function extras(E){
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){let i=y*E.W+x,p=trial.board[i],wall=E.walls.has(i),door=E.doors.includes(i);
    let c=btn(board,"",()=>lessonClick(i),"review-cell "+((x+y)%2?"dark":"light"));c.disabled=lessonDone||wall;c.classList.toggle("wall",wall);c.classList.toggle("door",door);
    let selectHint=!lessonDone&&l.kind!=="deploy"&&origin<0&&i===l.i,targetHint=!lessonDone&&(l.kind==="deploy"?i===deployTarget:origin===l.i&&i===l.j);
-   c.classList.toggle("lesson-focus",selectHint);c.classList.toggle("selected",origin===i&&!lessonDone);c.classList.toggle("lesson-target",targetHint);c.classList.toggle("lesson-inspect",targetHint&&l.kind==="inspect");c.classList.toggle("lesson-attack",targetHint&&l.kind==="move"&&!!p);
+   c.classList.toggle("lesson-focus",selectHint);c.classList.toggle("selected",origin===i&&!lessonDone);c.classList.toggle("lesson-target",targetHint);c.classList.toggle("lesson-deploy",targetHint&&l.kind==="deploy");c.classList.toggle("lesson-path",!lessonDone&&origin===l.i&&l.t===3&&l.kind==="move"&&i===(l.i+l.j)/2);c.classList.toggle("lesson-inspect",targetHint&&l.kind==="inspect");c.classList.toggle("lesson-attack",targetHint&&l.kind==="move"&&!!p);
    c.setAttribute("aria-label",selectHint?"Selecciona "+names[l.t]:targetHint?"Objectiu de l'exercici":p?p.s===0?names[p.t]:"Fitxa rival oculta":door?"Porta":"Casella");
    if(p)tutorialToken(c,p.s===0?p.t:null,p.s);else if(door)div(c,"⌑","lesson-gate");
-   if(selectHint)div(c,"1","lesson-number");if(targetHint)div(c,p?"2":"●","lesson-number target-number");
+   if(selectHint)div(c,"1","lesson-number");if(targetHint)div(c,p?"2":"●","lesson-number target-number");if(!lessonDone&&origin===l.i&&l.t===3&&l.kind==="move"&&i===(l.i+l.j)/2)div(c,"·","lesson-path-dot");
   }
   if(!lessonDone&&origin===l.i&&l.kind==="crown")btn(actions,"Coronar",()=>lessonAction({kind:"crown",i:l.i}),"primary");
   if(!lessonDone&&origin===l.i&&l.kind==="convert")btn(actions,"Convertir en Cavaller",()=>lessonAction({kind:"convert",i:l.i,t:l.convert}),"primary")
