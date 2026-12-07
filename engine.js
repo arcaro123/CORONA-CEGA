@@ -154,7 +154,40 @@ function strategic(){
   for(let {a} of top){let n=continuation(advance(g,a),s,depth-1);best=maximize?Math.max(best,n):Math.min(best,n)}
   return best;
  }
+ // Master uses an independent bounded search on plausible positions.
+ function masterRank(g,s){
+  const v=view(g,s),list=actions(v,s);if(!list.length)return [];
+  const scenes=Array.from({length:5},()=>sample(v,s));
+  const ev=(z)=>evaluate(z,s)+(z.winner===null?105*((!z.crowned[s]?1:0)-(!z.crowned[1-s]?1:0)):0);
+  const roots=scenes.map(ev);
+  const aggregate=values=>{let avg=values.reduce((a,b)=>a+b,0)/values.length;return .76*avg+.24*Math.min(...values)};
+  const penalty=a=>{if(a.kind!=="move")return 0;let forward=side(s)+": "+coord(a.i)+" → "+coord(a.j),back=side(s)+": "+coord(a.j)+" → "+coord(a.i);return (g.log||[]).slice(0,24).reduce((n,m)=>n+(m.startsWith(forward)?2:m.startsWith(back)?1:0),0)*(1+g.quiet/70)};
+  const info=a=>{let q=v.board[a.j];return q&&q.s!==s&&q.t===null?Math.log2(q.possible?.length||3)*(a.kind==="inspect"?2.2:1):0};
+  let ranked=list.map(a=>{let next=scenes.map(z=>advance(z,a)),values=next.map((z,k)=>ev(z)-roots[k]);return {a,n:aggregate(values)+info(a)-penalty(a),immediate:next.every(z=>z.winner===s),next}});
+  ranked.sort((a,b)=>Number(b.immediate)-Number(a.immediate)||b.n-a.n);
+  if(ranked[0].immediate)return ranked.map(({next,...r})=>r);
+  function search(z,depth,alpha,beta,budget){
+   if(z.winner!==null||depth===0||budget.n<=0)return ev(z);
+   let legal=actions(z);if(!legal.length)return z.turn===s?-10000:10000;
+   let max=z.turn===s,king=z.board.findIndex(p=>p&&p.s===z.turn&&p.t===0);
+   let ordered=legal.map(a=>({a,n:quick(z,a)+(a.kind==="move"&&a.i===king?7:0)})).sort((a,b)=>b.n-a.n);
+   if(ordered[0].n>=10000)return z.turn===s?10000:-10000;
+   // Include defensive king moves and all immediate winning moves in the shortlist.
+   let selected=ordered.slice(0,depth>=3?3:4);
+   if(king>=0){for(let q of ordered.filter(q=>q.a.kind==="move"&&q.a.i===king).slice(0,2))if(!selected.includes(q))selected.push(q)}
+   let best=max?-Infinity:Infinity;
+   for(let {a} of selected){if(budget.n--<=0)break;let value=search(advance(z,a),depth-1,alpha,beta,budget);if(max){best=Math.max(best,value);alpha=Math.max(alpha,best)}else{best=Math.min(best,value);beta=Math.min(beta,best)}if(beta<=alpha)break}
+   return Number.isFinite(best)?best:ev(z)
+  }
+  let top=ranked.slice(0,10);
+  for(let r of top){let values=r.next.map((z,k)=>search(z,2,-Infinity,Infinity,{n:35})-roots[k]);r.n=.24*r.n+.76*aggregate(values)+info(r.a)*.5-penalty(r.a)*.5}
+  top.sort((a,b)=>b.n-a.n);let finalists=top.slice(0,4);
+  for(let r of finalists){let values=r.next.map((z,k)=>search(z,4,-Infinity,Infinity,{n:105})-roots[k]);r.n=.35*r.n+.65*aggregate(values)+info(r.a)*.5-penalty(r.a)*.5;r.searched=true}
+  let floor=Math.min(...finalists.map(r=>r.n));for(let r of ranked)if(!finalists.includes(r))r.n=Math.min(r.n,floor-.01);
+  return ranked.sort((a,b)=>b.n-a.n).map(({next,...r})=>r)
+ }
  function strategyRank(g,s,level="hard"){
+  if(level==="master")return masterRank(g,s);
   let v=view(g,s),list=actions(v,s);if(!list.length)return [];
   let ns=level==="hard"?3:level==="normal"?2:1,scenes=Array.from({length:ns},()=>sample(v,s)),origin=scenes.map(z=>evaluate(z,s));
   const information=a=>{let q=v.board[a.j];if(!q||q.s===s||q.t!==null)return 0;let n=q.possible?.length||3;return Math.log2(n)*(a.kind==="inspect"?1.65:1.0)};
@@ -170,7 +203,7 @@ function strategic(){
   }
   return ranked;
  }
- function strategyChoose(g,s,level){let r=strategyRank(g,s,level);if(!r.length)return null;if(r[0].immediate)return r[0].a;if(level==="easy"&&Math.random()<.30)return r[Math.floor(Math.random()*r.length)].a;let noise=level==="easy"?4:level==="normal"?1.1:.08;return r.map(x=>({a:x.a,n:x.n+Math.random()*noise})).sort((a,b)=>b.n-a.n)[0].a}
+ function strategyChoose(g,s,level){let r=strategyRank(g,s,level);if(!r.length)return null;if(r[0].immediate)return r[0].a;if(level==="easy"&&Math.random()<.30)return r[Math.floor(Math.random()*r.length)].a;let noise=level==="easy"?4:level==="normal"?1.1:level==="master"?0:.08;return r.map(x=>({a:x.a,n:x.n+Math.random()*noise})).sort((a,b)=>b.n-a.n)[0].a}
  function formation(s,level="hard"){if(level==="easy")return auto(s);let cols=shuffle([0,1,2,3,4,5,6,7,8]),front=s===0?10:2,mid=s===0?11:1,back=s===0?12:0,placements=[],used=new Set();
   function add(t,r,c){let i=r*W+c;if(used.has(i))return false;used.add(i);placements.push({t,i});return true}
   let mirrored=Math.random()<.5,flank=mirrored?[1,7]:[7,1];add(2,front,flank[0]);add(2,front,flank[1]);add(5,front,4);add(3,front,mirrored?2:6);add(3,mid,mirrored?6:2);add(2,mid,4);
