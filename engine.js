@@ -29,7 +29,7 @@ function engine(){
   const remove=i=>{let q=g.board[i];g.pool[q.s][q.t]++;g.dead[q.s][q.t]++;g.board[i]=null;capture=true;if(q.t===0)finish(g,1-q.s,"El Rei rival ha estat capturat.")};
   if(a.kind==="inspect"){let q=g.board[a.j];p.known=q.known=true;p.maybe=q.maybe=false;p.possible=[p.t];q.possible=[q.t];g.reveal={kind:"inspect",a:{...p,i:a.i},b:{...q,i:a.j},result:"Identitat observada. Les dues fitxes es tornen a ocultar."};msg=side(s)+": inspecció a "+coord(a.j)+"."}
   if(a.kind==="crown"){g.crowned[s]=true;for(let q of g.board)if(q&&q.s===s&&q.possible.includes(1)&&neutral(g.board.indexOf(q))){q.possible=[...new Set([...q.possible,0])];q.maybe=true;q.known=false}p.t=0;msg=side(s)+" ha coronat un Rei en secret."}
-  if(a.kind==="convert"){g.pool[s][a.t]--;g.renounced[s]++;for(let q of g.board)if(q&&q.s===s&&q.possible.includes(1)){q.possible=[...new Set([...q.possible,2,3,4,5])];q.known=false;q.maybe=false}p.t=a.t;p.known=false;p.maybe=false;msg=side(s)+" ha fet una renúncia secreta."}
+  if(a.kind==="convert"){g.pool[s][a.t]--;g.renounced[s]++;for(let q of g.board)if(q&&q.s===s&&q.possible.includes(1)){q.possible=[...new Set([...q.possible,a.t])];q.known=false;q.maybe=false}p.t=a.t;p.known=false;p.maybe=false;msg=side(s)+" ha renunciat al tron: Hereu → "+types[a.t]+"."}
   if(a.kind==="move"){p.possible=p.possible.filter(t=>destinations(g.board,a.i,t).includes(a.j));let q=g.board[a.j];msg=side(s)+": "+coord(a.i)+" → "+coord(a.j);
    if(!q){g.board[a.j]=p;g.board[a.i]=null}
    else{p.known=q.known=true;p.maybe=q.maybe=false;p.possible=[p.t];q.possible=[q.t];g.reveal={kind:"combat",a:{...p,i:a.i},b:{...q,i:a.j},result:""};msg+=" · ";
@@ -76,7 +76,7 @@ function strategic(){
  const graph=Array.from({length:6},(_,t)=>Array.from({length:W*H},(_,i)=>walls.has(i)?[]:destinations([],i,t)));
  const paths=Array.from({length:6},(_,t)=>entry.map(target=>{let d=Array(W*H).fill(30),q=[target];d[target]=0;for(let i=0;i<q.length;i++)for(let j of graph[t][q[i]])if(d[j]===30){d[j]=d[q[i]]+1;q.push(j)}return d}));
  const kingRoute=i=>distance[i];
- function candidateCounts(v,s){let dead=v.dead[s],n=v.renounced[s],out=[];function go(t,left,extra){if(t===6){if(left)return;let c=baseCounts.map((x,k)=>x-dead[k]+extra[k]);c[0]+=(v.crowned[s]?1:0);c[1]-=n+(v.crowned[s]?1:0);if(c.every(x=>x>=0))out.push(c);return}for(let k=0;k<=Math.min(left,dead[t]);k++){extra[t]=k;go(t+1,left-k,extra)}}go(2,n,Array(6).fill(0));return out}
+ function candidateCounts(v,s){let dead=v.dead[s],n=v.renounced[s],out=[],publicCounts=Array(6).fill(0);for(let t=2;t<6;t++)publicCounts[t]=(v.log||[]).filter(m=>m===side(s)+" ha renunciat al tron: Hereu → "+types[t]+".").length;let exact=publicCounts.reduce((a,b)=>a+b,0)===n;function go(t,left,extra){if(t===6){if(left)return;let c=baseCounts.map((x,k)=>x-dead[k]+extra[k]);c[0]+=(v.crowned[s]?1:0);c[1]-=n+(v.crowned[s]?1:0);if(c.every(x=>x>=0))out.push(c);return}for(let k=0;k<=Math.min(left,dead[t]);k++){if(exact&&k!==publicCounts[t])continue;extra[t]=k;go(t+1,left-k,extra)}}go(2,n,Array(6).fill(0));return out}
  function sample(v,s){
   let enemy=1-s,b=v.board.map(p=>p?{...p,possible:p.possible?.slice()||[0,1,2,3,4,5]}:null),items=[];
   b.forEach((p,i)=>{if(p&&p.s===enemy){let cand=p.t!==null?[p.t]:p.possible.filter(t=>t!==0||v.crowned[enemy]);items.push({i,cand})}});
