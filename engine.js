@@ -104,7 +104,7 @@ function strategic(){
  }
  function evaluate(g,s){
   if(g.winner!==null)return g.winner===-1?0:g.winner===s?10000:-10000;
-  let b=g.board,score=[0,0],bestHeir=[30,30],king=[-1,-1],threat=[0,0],royalThreat=[0,0],gateCover=[[0,0],[0,0]],gateNear=[[30,30],[30,30]],nHeir=[0,0],nearHeirs=[[30,30],[30,30]];
+  let b=g.board,score=[0,0],bestHeir=[30,30],king=[-1,-1],threat=[0,0],royalThreat=[0,0],gateCover=[[0,0],[0,0]],gateNear=[[30,30],[30,30]],nHeir=[0,0],nearHeirs=[[30,30],[30,30]],exposed=new Set();
   for(let i=0;i<b.length;i++){let p=b[i];if(!p)continue;let k=p.s,t=p.t,reach=destinations(b,i,t);score[k]+=val[t];let row=Math.floor(i/W),central=Math.max(0,6-Math.abs(row-6));
    if(t===0)king[k]=i;
    if(t===1){nHeir[k]++;bestHeir[k]=Math.min(bestHeir[k],kingRoute(i));for(let j=0;j<2;j++)nearHeirs[k][j]=Math.min(nearHeirs[k][j],paths[1][j][i]+1)}
@@ -113,10 +113,12 @@ function strategic(){
      if(i===doors[j]&&!matrix[0][t])gateCover[k][j]+=1.25;
      if(i===entry[j]&&!matrix[0][t])gateCover[k][j]+=.65;
     }}
-   for(let j of reach){let q=b[j];if(q&&q.s!==k&&matrix[t][q.t]){let value=val[q.t];if(q.t===0)royalThreat[k]++;else threat[k]=Math.max(threat[k],value);score[k]+=q.t===0?8:Math.min(2.2,value*.10)}}
+   let support=0;for(let j of reach){let q=b[j];if(!q)continue;if(q.s===k){support++;continue}if(matrix[t][q.t]){let value=val[q.t];if(q.t===0)royalThreat[k]++;else{threat[k]=Math.max(threat[k],value);exposed.add(j)}score[k]+=q.t===0?8:Math.min(2.2,value*.10)}}if(t!==0)score[k]+=Math.min(2,support)*.16;
   }
+  // A small tactical penalty for leaving pieces available to a legal capture. Count each piece once.
+  for(let i of exposed){let p=b[i];score[p.s]-=val[p.t]*(g.turn!==p.s?.105:.025)}
   for(let k=0;k<2;k++){let enemy=1-k;
-   if(king[k]>=0){let i=king[k],d=kingRoute(i);score[k]+=30-3.1*d;let legal=destinations(b,i,0).filter(j=>!b[j]||b[j].s!==k&&matrix[0][b[j].t]);score[k]+=legal.length*.5;
+   if(king[k]>=0){let i=king[k],d=kingRoute(i);score[k]+=30-3.1*d;let legal=destinations(b,i,0).filter(j=>!b[j]||b[j].s!==k&&matrix[0][b[j].t]);score[k]+=legal.length*.65;
     if(legal.some(j=>doors.includes(j)))score[k]+=g.turn===k?170:36;
     if(royalThreat[enemy])score[k]-=g.turn===enemy?450:24;
     for(let j=0;j<2;j++){let door=b[doors[j]],approach=b[entry[j]];if(door&&door.s===enemy&&!matrix[0][door.t])score[k]-=paths[0][j][i]<4?9:3;if(approach&&approach.s===enemy&&!matrix[0][approach.t])score[k]-=paths[0][j][i]<4?6:2}
@@ -163,7 +165,7 @@ function strategic(){
   const aggregate=values=>{let avg=values.reduce((a,b)=>a+b,0)/values.length;return .76*avg+.24*Math.min(...values)};
   const penalty=a=>{if(a.kind!=="move")return 0;let forward=side(s)+": "+coord(a.i)+" → "+coord(a.j),back=side(s)+": "+coord(a.j)+" → "+coord(a.i);return (g.log||[]).slice(0,24).reduce((n,m)=>n+(m.startsWith(forward)?2:m.startsWith(back)?1:0),0)*(1+g.quiet/70)};
   const info=a=>{let q=v.board[a.j];return q&&q.s!==s&&q.t===null?Math.log2(q.possible?.length||3)*(a.kind==="inspect"?2.2:1):0};
-  let ranked=list.map(a=>{let next=scenes.map(z=>advance(z,a)),values=next.map((z,k)=>ev(z)-roots[k]);return {a,n:aggregate(values)+info(a)-penalty(a),immediate:next.every(z=>z.winner===s),next}});
+  let ranked=list.map(a=>{let next=scenes.map(z=>advance(z,a)),values=next.map((z,k)=>ev(z)-roots[k]);return {a,n:aggregate(values)+info(a)-penalty(a)-wastedAction(v,a,s),immediate:next.every(z=>z.winner===s),next}});
   ranked.sort((a,b)=>Number(b.immediate)-Number(a.immediate)||b.n-a.n);
   if(ranked[0].immediate)return ranked.map(({next,...r})=>r);
   function search(z,depth,alpha,beta,budget){
@@ -180,21 +182,22 @@ function strategic(){
    return Number.isFinite(best)?best:ev(z)
   }
   let top=ranked.slice(0,10);
-  for(let r of top){let values=r.next.map((z,k)=>search(z,2,-Infinity,Infinity,{n:35})-roots[k]);r.n=.24*r.n+.76*aggregate(values)+info(r.a)*.5-penalty(r.a)*.5}
+  for(let r of top){let values=r.next.map((z,k)=>search(z,2,-Infinity,Infinity,{n:35})-roots[k]);r.n=.24*r.n+.76*aggregate(values)+info(r.a)*.5-penalty(r.a)*.5-wastedAction(v,r.a,s)*.5}
   top.sort((a,b)=>b.n-a.n);let finalists=top.slice(0,4);
-  for(let r of finalists){let values=r.next.map((z,k)=>search(z,4,-Infinity,Infinity,{n:105})-roots[k]);r.n=.35*r.n+.65*aggregate(values)+info(r.a)*.5-penalty(r.a)*.5;r.searched=true}
+  for(let r of finalists){let values=r.next.map((z,k)=>search(z,4,-Infinity,Infinity,{n:105})-roots[k]);r.n=.35*r.n+.65*aggregate(values)+info(r.a)*.5-penalty(r.a)*.5-wastedAction(v,r.a,s)*.5;r.searched=true}
   let floor=Math.min(...finalists.map(r=>r.n));for(let r of ranked)if(!finalists.includes(r))r.n=Math.min(r.n,floor-.01);
   return ranked.sort((a,b)=>b.n-a.n).map(({next,...r})=>r)
  }
+ function wastedAction(v,a,s){let q=v.board[a.j],p=v.board[a.i];if(!q||q.s===s||q.t===null||q.t===undefined)return 0;if(a.kind==="inspect")return 2;if(a.kind==="move"&&!matrix[p.t][q.t])return 4;return 0}
  function strategyRank(g,s,level="hard"){
   if(level==="master")return masterRank(g,s);
   let v=view(g,s),list=actions(v,s);if(!list.length)return [];
   let ns=level==="hard"?3:level==="normal"?2:1,scenes=Array.from({length:ns},()=>sample(v,s)),origin=scenes.map(z=>evaluate(z,s));
   const information=a=>{let q=v.board[a.j];if(!q||q.s===s||q.t!==null)return 0;let n=q.possible?.length||3;return Math.log2(n)*(a.kind==="inspect"?1.65:1.0)};
   const repetition=a=>{if(a.kind!=="move")return 0;let text=side(s)+": "+coord(a.i)+" → "+coord(a.j),reverse=side(s)+": "+coord(a.j)+" → "+coord(a.i);return (g.log||[]).slice(0,24).reduce((n,m)=>n+(m.startsWith(text)?1.6:m.startsWith(reverse)?.9:0),0)*(1+g.quiet/70)};
-  let ranked=list.map(a=>{let values=scenes.map((z,k)=>evaluate(advance(z,a),s)-origin[k]),avg=values.reduce((a,b)=>a+b,0)/ns,low=Math.min(...values);let info=information(a),penalty=repetition(a);
-   return {a,n:avg*.8+low*.2+info-penalty,info,penalty,immediate:values.every(x=>x>8000)}});
-  ranked.sort((a,b)=>b.n-a.n);
+  let ranked=list.map(a=>{let next=scenes.map(z=>advance(z,a)),values=next.map((z,k)=>evaluate(z,s)-origin[k]),avg=values.reduce((a,b)=>a+b,0)/ns,low=Math.min(...values);let info=information(a),penalty=repetition(a);
+   let waste=wastedAction(v,a,s)*(level==="easy"?.45:level==="normal"?.75:1);return {a,n:avg*.8+low*.2+info-penalty-waste,info,penalty:penalty+waste,immediate:next.every(z=>z.winner===s)}});
+  ranked.sort((a,b)=>Number(b.immediate)-Number(a.immediate)||b.n-a.n);
   if(level==="hard"&&!ranked[0].immediate){let top=ranked.slice(0,7),floor=ranked[7]?.n??-Infinity;
    for(let item of top){let vals=scenes.map((z,k)=>continuation(advance(z,item.a),s,2)-origin[k]);let avg=vals.reduce((a,b)=>a+b,0)/ns;let low=Math.min(...vals);let look=.78*avg+.22*low;item.n=.28*item.n+.72*look+item.info*.6-item.penalty*.5;item.searched=true}
    // Compare actions at the same horizon: non-finalists remain ranked below finalists.
@@ -203,7 +206,7 @@ function strategic(){
   }
   return ranked;
  }
- function strategyChoose(g,s,level){let r=strategyRank(g,s,level);if(!r.length)return null;if(r[0].immediate)return r[0].a;if(level==="easy"&&Math.random()<.30)return r[Math.floor(Math.random()*r.length)].a;let noise=level==="easy"?4:level==="normal"?1.1:level==="master"?0:.08;return r.map(x=>({a:x.a,n:x.n+Math.random()*noise})).sort((a,b)=>b.n-a.n)[0].a}
+ function strategyChoose(g,s,level){let r=strategyRank(g,s,level);if(!r.length)return null;if(r[0].immediate)return r[0].a;if(level==="easy"&&Math.random()<.30)return r[Math.floor(Math.random()*r.length)].a;let noise=level==="easy"?4:level==="normal"?1.0:level==="master"?0:.08;return r.map(x=>({a:x.a,n:x.n+Math.random()*noise})).sort((a,b)=>b.n-a.n)[0].a}
  function formation(s,level="hard"){if(level==="easy")return auto(s);let cols=shuffle([0,1,2,3,4,5,6,7,8]),front=s===0?10:2,mid=s===0?11:1,back=s===0?12:0,placements=[],used=new Set();
   function add(t,r,c){let i=r*W+c;if(used.has(i))return false;used.add(i);placements.push({t,i});return true}
   let mirrored=Math.random()<.5,flank=mirrored?[1,7]:[7,1];add(2,front,flank[0]);add(2,front,flank[1]);add(5,front,4);add(3,front,mirrored?2:6);add(3,mid,mirrored?6:2);add(2,mid,4);
