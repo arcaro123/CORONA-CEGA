@@ -32,13 +32,13 @@ function service(E=island(),random,now=()=>Date.now()){
  case "build":return x.length===2&&["road","town","city","card"].includes(x[0])&&int(x[1],x[0]==="road"?72:x[0]==="card"?1:54);
  case "trade":return x.length===2&&x.every(v=>int(v,5));
  case "playDev":return x.length===3&&["knight","plenty","monopoly","roads"].includes(x[0])&&int(x[1],5)&&int(x[2],5);
- case "offer":return x.length===5&&int(x[0],4)&&int(x[1],5)&&int(x[2],5)&&x[3]>=1&&x[3]<=3&&Number.isInteger(x[3])&&x[4]===1;
+ case "offer":return x.length===5&&int(x[0],4)&&int(x[1],5)&&int(x[2],5)&&x[3]>=1&&x[3]<=3&&Number.isInteger(x[3])&&Number.isInteger(x[4])&&x[4]>=1&&x[4]<=3;
  default:return false}}
  function action(r,c,m){if(m.rev!==r.rev)return error(c,"La partida ha canviat. Torna-ho a provar.");if(now()<r.nextAt)return error(c,"Espera que acabi la tirada.");if(r.offer)return error(c,"Hi ha una oferta pendent.");if(r.g.winner!==null||r.g.turn!==c.seat)return error(c,"No és el teu torn.");let a=m.action;if(!argsOk(a))return error(c,"Acció invàlida.");let wasRoll=["roll","openingRoll"].includes(r.g.phase);
   if(a.name==="offer"){let [q,f,t,n,k]=a.args,p=c.seat;if(q===p||f===t||r.g.phase!=="action"||r.g.players[p].res[f]<n)return error(c,"Oferta no disponible.");if(r.seats[q]?.client){r.offer={from:p,to:q,give:f,take:t,n,m:k,until:now()+30000};r.rev++;broadcast(r);return}if(r.seats[q])return error(c,"El rival està desconnectat.")}
   if(!E[a.name](r.g,...a.args))return error(c,"Acció no disponible o oferta rebutjada.");r.rev++;if(wasRoll){r.rollSeq++;r.nextAt=now()+1400}else r.nextAt=now();broadcast(r)
  }
- function answer(r,c,m){let o=r.offer;if(!o||o.to!==c.seat||m.rev!==r.rev)return error(c,"Oferta no disponible.");let g=r.g,p=g.players[o.from],q=g.players[o.to];if(m.accept===true&&p.res[o.give]>=o.n&&q.res[o.take]>=o.m){p.res[o.give]-=o.n;q.res[o.give]+=o.n;q.res[o.take]-=o.m;p.res[o.take]+=o.m;E.note(g,E.names[o.to]+" accepta l’intercanvi de "+E.names[o.from]+".")}else E.note(g,E.names[o.to]+" rebutja l’oferta.");g.log=g.log.slice(0,100);r.offer=null;r.rev++;broadcast(r)}
+ function answer(r,c,m){let o=r.offer;if(!o||o.to!==c.seat||m.rev!==r.rev)return error(c,"Oferta no disponible.");let g=r.g,p=g.players[o.from],q=g.players[o.to];if(m.accept===true&&g.phase==="action"&&[o.from,o.to].includes(g.turn)&&p.res[o.give]>=o.n&&q.res[o.take]>=o.m){p.res[o.give]-=o.n;q.res[o.give]+=o.n;q.res[o.take]-=o.m;p.res[o.take]+=o.m;E.note(g,E.names[o.to]+" accepta l’intercanvi de "+E.names[o.from]+".")}else E.note(g,E.names[o.to]+" rebutja l’oferta.");g.log=g.log.slice(0,100);r.offer=null;r.rev++;broadcast(r)}
  function receive(c,m){if(!m||typeof m.kind!=="string"||!m.kind.startsWith("catan_"))return error(c,"Missatge invàlid.");let k=m.kind.slice(6);
   if(k==="create"||k==="join"){if(typeof m.token!=="string"||!/^[a-zA-Z0-9_-]{32,100}$/.test(m.token))return error(c,"Sessió invàlida.");return k==="create"?create(c,m.token,m.level):join(c,m,m.token)}
   if(k==="leave"){detach(c,true);return send(c,{kind:"left"})}
@@ -47,6 +47,7 @@ function service(E=island(),random,now=()=>Date.now()){
   if(!r.started)return error(c,"La partida no ha començat.");
   if(k==="chat"){let msg=typeof m.text==="string"?m.text.trim():"";if(!msg||msg.length>250)return error(c,"Escriu un missatge de fins a 250 caràcters.");if(c.lastChat!==undefined&&now()-c.lastChat<1000)return error(c,"Envia els missatges més a poc a poc.");c.lastChat=now();for(let s of r.seats)if(s?.client)send(s.client,{kind:"chat",side:c.seat,text:msg});return}
   if(k==="announce"||k==="clearIntent"){if(!((k==="announce")?E.announce(r.g,c.seat,m.give,m.take,m.n,m.m):E.clearIntent(r.g,c.seat)))return error(c,"Anunci invàlid.");return broadcast(r)}
+  if(k==="marketOffer"){let q=m.to,p=c.seat,f=m.give,t=m.take,n=m.n,k=m.m;if(r.offer||r.g.phase!=="action"||r.g.winner!==null||now()<r.nextAt||p===q||r.g.turn!==q||!r.seats[q]?.client||!argsOk({name:"offer",args:[q,f,t,n,k]})||f===t||r.g.players[p].res[f]<n)return error(c,"Ara no es pot fer aquest intercanvi.");r.offer={from:p,to:q,give:f,take:t,n,m:k,until:now()+30000};r.rev++;return broadcast(r)}
   if(k==="discard"){if(now()<r.nextAt)return error(c,"Espera que acabi la tirada.");if(!E.discard(r.g,c.seat,m.counts))return error(c,"Tria la quantitat exacta de cartes.");r.rev++;r.nextAt=now();return broadcast(r)}
   if(k==="rematch"){if(r.g.winner===null)return error(c,"La partida encara no ha acabat.");r.rematch.add(c.seat);r.rev++;maybeRematch(r);return broadcast(r)}
   if(k==="action")return action(r,c,m);if(k==="answer")return answer(r,c,m);return error(c,"Acció desconeguda.")
