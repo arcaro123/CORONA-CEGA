@@ -14,7 +14,7 @@ function island(seed=Math.random){
  function fresh(){
   let terrain=shuffle([0,0,0,0,1,1,1,2,2,2,2,3,3,3,3,4,4,4,-1]),tokens;
   for(let attempt=0;attempt<200;attempt++){let nums=shuffle([2,3,3,4,4,5,5,6,6,8,8,9,9,10,10,11,11,12]);tokens=terrain.map(t=>t<0?0:nums.pop());if(!edges.some(e=>e.tiles.length===2&&e.tiles.every(i=>[6,8].includes(tokens[i]))))break}
-  return {version:1,terrain,tokens,robber:terrain.indexOf(-1),players:names.map(()=>({res:[0,0,0,0,0],vp:0,knights:0,dev:[],newDev:[],played:false})),bank:[19,19,19,19,19],deck:shuffle([...Array(14).fill("knight"),...Array(5).fill("vp"),...Array(2).fill("plenty"),...Array(2).fill("monopoly"),...Array(2).fill("roads")]),towns:Array(vertices.length).fill(null),roads:Array(edges.length).fill(null),order:[0,1,2,3,3,2,1,0],setup:0,anchor:null,turn:0,phase:"setupTown",dice:[0,0],round:1,winner:null,log:["Col·loca el primer poblat."]};
+  return {version:1,terrain,tokens,robber:terrain.indexOf(-1),players:names.map(()=>({res:[0,0,0,0,0],vp:0,knights:0,dev:[],newDev:[],played:false})),bank:[19,19,19,19,19],deck:shuffle([...Array(14).fill("knight"),...Array(5).fill("vp"),...Array(2).fill("plenty"),...Array(2).fill("monopoly"),...Array(2).fill("roads")]),towns:Array(vertices.length).fill(null),roads:Array(edges.length).fill(null),order:[0,1,2,3,3,2,1,0],setup:0,anchor:null,turn:0,phase:"openingRoll",dice:[0,0],round:1,winner:null,opening:{groups:[[0,1,2,3]],pending:[0,1,2,3],results:[null,null,null,null],history:[],round:1,rank:null,choice:null,last:null},log:["Tira dos daus per decidir l’ordre inicial."]};
  }
  const other=(e,v)=>edges[e].a===v?edges[e].b:edges[e].a;
  const count=(g,p,kind)=>kind==="road"?g.roads.filter(x=>x===p).length:g.towns.filter(x=>x&&x.p===p&&x.kind===kind).length;
@@ -29,8 +29,22 @@ function island(seed=Math.random){
  function award(g,kind,values,min){let best=Math.max(...values),old=g[kind];let leaders=values.map((n,p)=>n===best?p:-1).filter(p=>p>=0);g[kind]=best<min?null:leaders.length===1?leaders[0]:leaders.includes(old)?old:null}
  function points(g,p){return g.players[p].vp+g.towns.reduce((n,t)=>n+(t?.p===p?(t.kind==="city"?2:1):0),0)+(g.longest===p?2:0)+(g.army===p?2:0)}
  function check(g){award(g,"longest",g.players.map((_,p)=>roadLength(g,p)),5);award(g,"army",g.players.map(p=>p.knights),3);if(g.phase==="action"&&points(g,g.turn)>=10){g.winner=g.turn;g.phase="end";note(g,names[g.winner]+" guanya amb "+points(g,g.winner)+" punts!")}}
+ function openingRoll(g){
+  if(g.phase!=="openingRoll"||!g.opening?.pending.includes(g.turn))return false;
+  let o=g.opening,p=g.turn,dice=[1+Math.floor(seed()*6),1+Math.floor(seed()*6)],total=dice[0]+dice[1];
+  o.results[p]=total;o.last={player:p,dice,total,round:o.round};o.history.push(o.last);g.dice=dice.slice();o.pending=o.pending.filter(i=>i!==p);note(g,names[p]+" obté "+total+" a la tirada inicial.");
+  if(o.pending.length){g.turn=o.pending[0];return true}
+  o.groups=o.groups.flatMap(group=>{if(group.length===1)return [group];let totals=[...new Set(group.map(i=>o.results[i]))].sort((a,b)=>b-a);return totals.map(n=>group.filter(i=>o.results[i]===n))});
+  let tied=o.groups.filter(group=>group.length>1).flat();
+  if(tied.length){o.round++;o.pending=tied;for(let i of tied)o.results[i]=null;g.turn=tied[0];note(g,"Desempat: "+tied.map(i=>names[i]).join(", ")+" tornen a tirar.");return true}
+  o.rank=o.groups.flat();g.turn=o.rank[0];g.phase="openingChoice";note(g,names[g.turn]+" tria si vol col·locar primer o últim.");return true
+ }
+ function openingChoose(g,choice){
+  if(g.phase!=="openingChoice"||!["first","last"].includes(choice)||g.turn!==g.opening?.rank?.[0])return false;
+  let o=g.opening,rank=o.rank.slice();if(choice==="last")rank.reverse();o.choice=choice;g.order=[...rank,...rank.slice().reverse()];g.turn=rank[0];g.phase="setupTown";g.dice=[0,0];note(g,"Ordre de col·locació: "+rank.map(i=>names[i]).join(" → ")+". La segona volta és inversa.");return true
+ }
  function setupTown(g,v){let p=g.turn;if(g.phase!=="setupTown"||!canTown(g,p,v,true))return false;g.towns[v]={p,kind:"town"};g.anchor=v;if(g.setup>=4)for(let t of vertices[v].tiles){let r=g.terrain[t];if(r>=0)receive(g,p,r,1)}g.phase="setupRoad";return true}
- function setupRoad(g,e){let p=g.turn;if(g.phase!=="setupRoad"||!canRoad(g,p,e,true))return false;g.roads[e]=p;g.anchor=null;g.setup++;if(g.setup===8){g.turn=0;g.phase="roll";note(g,"Comença la partida. Blau tira els daus.")}else{g.turn=g.order[g.setup];g.phase="setupTown"}return true}
+ function setupRoad(g,e){let p=g.turn;if(g.phase!=="setupRoad"||!canRoad(g,p,e,true))return false;g.roads[e]=p;g.anchor=null;g.setup++;if(g.setup===8){g.turn=g.order[0];g.phase="roll";note(g,"Comença la partida. "+names[g.turn]+" tira els daus.")}else{g.turn=g.order[g.setup];g.phase="setupTown"}return true}
  function build(g,k,i){let p=g.turn;if(!Object.hasOwn(costs,k)||g.phase!=="action"||!affordable(g,p,k))return false;
   if(k==="town"&&!canTown(g,p,i)||k==="road"&&!canRoad(g,p,i)||k==="city"&&!canCity(g,p,i)||k==="card"&&!g.deck.length)return false;
   if(!["town","road","city","card"].includes(k))return false;pay(g,p,k);
@@ -58,11 +72,11 @@ function island(seed=Math.random){
   if(c==="knight"){pl.knights++;g.phase="robber"}else if(c==="plenty"){receive(g,p,r,1);receive(g,p,r2,1)}else if(c==="monopoly"){g.players.forEach((x,q)=>{if(q!==p){pl.res[r]+=x.res[r];x.res[r]=0}})}else if(c==="roads"){g.freeRoads=2;g.phase="freeRoads";if(!edges.some((_,e)=>canRoad(g,p,e)))g.phase="action"}check(g);return true
  }
  function freeRoad(g,i){if(g.phase!=="freeRoads"||!canRoad(g,g.turn,i))return false;g.roads[i]=g.turn;if(--g.freeRoads<=0||!edges.some((_,e)=>canRoad(g,g.turn,e)))g.phase="action";check(g);return true}
- function end(g){if(g.phase!=="action")return false;let p=g.players[g.turn];p.dev.push(...p.newDev);p.newDev=[];p.played=false;g.turn=(g.turn+1)%4;if(g.turn===0)g.round++;g.phase="roll";g.dice=[0,0];return true}
+ function end(g){if(g.phase!=="action")return false;let p=g.players[g.turn];p.dev.push(...p.newDev);p.newDev=[];p.played=false;let order=g.order.slice(0,4);let idx=order.indexOf(g.turn);g.turn=order[(idx+1)%4];if(g.turn===order[0])g.round++;g.phase="roll";g.dice=[0,0];return true}
  function value(g,v){let resources=new Set(vertices[v].tiles.map(t=>g.terrain[t]).filter(r=>r>=0));return vertices[v].tiles.reduce((n,t)=>n+(g.tokens[t]?6-Math.abs(7-g.tokens[t]):0),0)+resources.size*2.6+vertices[v].edges.length*.3}
  function bestTown(g,p,setup){return vertices.map((_,i)=>i).filter(i=>canTown(g,p,i,setup)).sort((a,b)=>value(g,b)-value(g,a))[0]}
  function bestRoad(g,p,setup){let options=edges.map((_,i)=>i).filter(i=>canRoad(g,p,i,setup));function rank(e){let z=edges[e];return Math.max(...[z.a,z.b].map(v=>{let near=[v,...vertices[v].edges.map(i=>other(i,v))];return Math.max(...near.map(n=>canTown(g,p,n,true)?value(g,n):0))}))}return options.map(e=>({e,n:rank(e)+seed()*.2})).sort((a,b)=>b.n-a.n)[0]?.e}
- function bot(g){let p=g.turn;if(g.winner!==null)return false;if(g.phase==="setupTown")return setupTown(g,bestTown(g,p,true));if(g.phase==="setupRoad")return setupRoad(g,bestRoad(g,p,true));if(g.phase==="roll")return roll(g);if(g.phase==="robber"){let candidates=tiles.map((t,i)=>({i,s:t.vs.reduce((n,v)=>{let b=g.towns[v];return n+(b?(b.p===p?-4:1+points(g,b.p)/4):0)},0)*(6-Math.abs(7-g.tokens[i]))})).filter(t=>t.i!==g.robber).sort((a,b)=>b.s-a.s);return moveRobber(g,candidates[0].i)}
+ function bot(g){let p=g.turn;if(g.winner!==null)return false;if(g.phase==="openingRoll")return openingRoll(g);if(g.phase==="openingChoice")return openingChoose(g,seed()<.6?"last":"first");if(g.phase==="setupTown")return setupTown(g,bestTown(g,p,true));if(g.phase==="setupRoad")return setupRoad(g,bestRoad(g,p,true));if(g.phase==="roll")return roll(g);if(g.phase==="robber"){let candidates=tiles.map((t,i)=>({i,s:t.vs.reduce((n,v)=>{let b=g.towns[v];return n+(b?(b.p===p?-4:1+points(g,b.p)/4):0)},0)*(6-Math.abs(7-g.tokens[i]))})).filter(t=>t.i!==g.robber).sort((a,b)=>b.s-a.s);return moveRobber(g,candidates[0].i)}
  if(g.phase==="freeRoads"){let e=bestRoad(g,p,false);if(e===undefined){g.phase="action";return true}return freeRoad(g,e)}
  if(g.phase!=="action")return false;
  let pl=g.players[p];if(!pl.played&&pl.dev.length){let c=pl.dev[0],rs=pl.res.map((n,r)=>({n,r})).sort((a,b)=>a.n-b.n).map(x=>x.r);if(playDev(g,c,rs[0],rs[1]))return true}
@@ -71,6 +85,6 @@ function island(seed=Math.random){
  let desired=town!==undefined?"town":road!==undefined?"road":city!==undefined?"city":"card";let req=costs[desired];for(let to=0;to<5;to++)if(pl.res[to]<req[to]&&g.bank[to]>0)for(let from=0;from<5;from++)if(from!==to&&pl.res[from]-req[from]>=ratio(g,p,from)&&trade(g,from,to))return true;
  return end(g)
  }
- return {R,names,colors,costs,tiles,vertices,edges,ports,fresh,canTown,canRoad,canCity,affordable,setupTown,setupRoad,build,roll,moveRobber,ratio,trade,offer,playDev,freeRoad,end,points,roadLength,bot};
+ return {R,names,colors,costs,tiles,vertices,edges,ports,fresh,openingRoll,openingChoose,canTown,canRoad,canCity,affordable,setupTown,setupRoad,build,roll,moveRobber,ratio,trade,offer,playDev,freeRoad,end,points,roadLength,bot};
 }
 if(typeof module!=="undefined")module.exports=island;
