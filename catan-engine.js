@@ -29,7 +29,7 @@ function island(seed=Math.random){
  function roadLength(g,p){function walk(v,used){if(used.size&&g.towns[v]&&g.towns[v].p!==p)return used.size;let best=used.size;for(let e of vertices[v].edges)if(g.roads[e]===p&&!used.has(e)){used.add(e);best=Math.max(best,walk(other(e,v),used));used.delete(e)}return best}return Math.max(0,...vertices.map((_,v)=>walk(v,new Set())))}
  function award(g,kind,values,min){let best=Math.max(...values),old=g[kind];let leaders=values.map((n,p)=>n===best?p:-1).filter(p=>p>=0);g[kind]=best<min?null:leaders.length===1?leaders[0]:leaders.includes(old)?old:null}
  function points(g,p){return g.players[p].vp+g.towns.reduce((n,t)=>n+(t?.p===p?(t.kind==="city"?2:1):0),0)+(g.longest===p?2:0)+(g.army===p?2:0)}
- function check(g){award(g,"longest",g.players.map((_,p)=>roadLength(g,p)),5);award(g,"army",g.players.map(p=>p.knights),3);if(g.phase==="action"&&points(g,g.turn)>=10){g.winner=g.turn;g.phase="end";note(g,names[g.winner]+" guanya amb "+points(g,g.winner)+" punts!")}}
+ function check(g){let oldRoad=g.longest,oldArmy=g.army;award(g,"longest",g.players.map((_,p)=>roadLength(g,p)),5);award(g,"army",g.players.map(p=>p.knights),3);if(g.longest!=null&&g.longest!==oldRoad)note(g,names[g.longest]+" obté la carretera més llarga (+2 punts).");if(g.army!=null&&g.army!==oldArmy)note(g,names[g.army]+" obté el major exèrcit (+2 punts).");if(g.phase==="action"&&points(g,g.turn)>=10){g.winner=g.turn;g.phase="end";note(g,names[g.winner]+" guanya amb "+points(g,g.winner)+" punts!")}}
  function openingRoll(g){
   if(g.phase!=="openingRoll"||!g.opening?.pending.includes(g.turn))return false;
   let o=g.opening,p=g.turn,dice=[1+Math.floor(seed()*6),1+Math.floor(seed()*6)],total=dice[0]+dice[1];
@@ -77,8 +77,8 @@ function island(seed=Math.random){
  function trade(g,from,to){let p=g.turn;if(g.phase!=="action"||![from,to].every(r=>Number.isInteger(r)&&r>=0&&r<5)||from===to||g.bank[to]<1)return false;let n=ratio(g,p,from);if(g.players[p].res[from]<n)return false;g.players[p].res[from]-=n;g.bank[from]+=n;receive(g,p,to,1);note(g,names[p]+" intercanvia "+n+" "+R[from]+" per "+R[to]+".");return true}
  function offer(g,q,from,to,n=1,m=1){let p=g.turn;if(g.phase!=="action"||!Number.isInteger(q)||q===p||!g.players[q]||from===to||![from,to].every(r=>Number.isInteger(r)&&r>=0&&r<5)||![n,m].every(i=>Number.isInteger(i)&&i>=1&&i<=3)||g.players[p].res[from]<n||g.players[q].res[to]<m)return false;
   // Bots value scarce resources and decline unreasonable exchanges.
-  let a=g.players[q].res;if(n< m||a[to]<=m&&a[from]>=1||a[from]>=4&&n===m)return false;
-  g.players[p].res[from]-=n;a[from]+=n;a[to]-=m;g.players[p].res[to]+=m;note(g,names[q]+" accepta l'intercanvi de "+names[p]+".");return true}
+  let a=g.players[q].res,ad=botIntent(g,q),matches=ad&&ad.give===to&&ad.take===from&&m<=ad.n&&n>=ad.m;if(!matches&&(n<m||a[to]<=m&&a[from]>=1||a[from]>=4&&n===m))return false;
+  g.players[p].res[from]-=n;a[from]+=n;a[to]-=m;g.players[p].res[to]+=m;note(g,names[q]+" accepta l’intercanvi de "+names[p]+".");return true}
  function playDev(g,c,r=0,r2=0){let p=g.turn,pl=g.players[p],i=pl.dev.indexOf(c);if(g.phase!=="action"||pl.played||i<0)return false;if(![r,r2].every(x=>Number.isInteger(x)&&x>=0&&x<5))return false;
   if(c==="plenty"&&(g.bank[r]<(r===r2?2:1)||g.bank[r2]<1))return false;
   pl.dev.splice(i,1);pl.played=true;note(g,names[p]+" juga "+({knight:"Cavaller",plenty:"Any d’abundància",monopoly:"Monopoli",roads:"Dos camins"}[c]||c)+".");
