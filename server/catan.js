@@ -13,7 +13,7 @@ function service(E=island(),random,now=()=>Date.now()){
   send(c,{kind:"state",code:r.code,side:p,g,seats:seats(r),host:r.host,rev:r.rev,rollSeq:r.rollSeq,matchNo:r.matchNo,locked:now()<r.nextAt,rematch:[...r.rematch||[]],offer:r.offer?{...r.offer}:null})
  }
  function broadcast(r){for(let s of r.seats)if(s?.client)state(r,s.client)}
- function lobby(r){for(let s of r.seats)if(s?.client)send(s.client,{kind:"lobby",code:r.code,side:s.client.seat,host:r.host,seats:seats(r),level:r.level})}
+ function lobby(r){for(let s of r.seats)if(s?.client)send(s.client,{kind:"lobby",code:r.code,side:s.client.seat,host:r.host,seats:seats(r),level:r.level,mode:r.E.mode})}
  function detach(c,explicit=false){clients.delete(c);let r=c.room;if(!r)return;let i=c.seat,s=r.seats[i];c.room=null;c.seat=null;if(!s||s.client!==c)return;
   if(explicit||!r.started){r.seats[i]=null}else{s.client=null;s.until=now()+60000}
   r.rematch?.delete(i);if(r.offer&&(r.offer.from===i||r.offer.to===i)){r.offer=null;r.rev++}
@@ -22,15 +22,17 @@ function service(E=island(),random,now=()=>Date.now()){
  }
  function attach(c,r,i,token,name){c.room=r;c.seat=i;r.seats[i]={client:c,token,until:0,name:r.E.cleanName(name)||r.E.names[i]};clients.add(c)}
  function applyNames(r){if(r.g)r.g.names=r.seats.map((s,i)=>s?.name||r.E.names[i])}
- function create(c,token,level,name,count){if(rooms.size>=60)return error(c,"Servidor ple.");detach(c,true);let code;do{code=random().slice(0,8).toUpperCase()}while(rooms.has(code));let N=[4,5,6].includes(count)?count:4;let r={E:N===4?E:island(Math.random,N),code,host:0,seats:Array(N).fill(null),started:false,g:null,rev:0,rollSeq:0,nextAt:0,offer:null,rematch:new Set(),matchNo:1,level:E.difficulty(level)};rooms.set(code,r);attach(c,r,0,token,name);lobby(r)}
+ function create(c,token,level,name,count,mode){if(rooms.size>=60)return error(c,"Servidor ple.");detach(c,true);let code;do{code=random().slice(0,8).toUpperCase()}while(rooms.has(code));let N=[4,5,6].includes(count)?count:4;let r={E:N===4&&mode!=="seafarers"?E:island(Math.random,N,mode),code,host:0,seats:Array(N).fill(null),started:false,g:null,rev:0,rollSeq:0,nextAt:0,offer:null,rematch:new Set(),matchNo:1,level:E.difficulty(level)};rooms.set(code,r);attach(c,r,0,token,name);lobby(r)}
  function join(c,m,token){let r=rooms.get(String(m.code||"").trim().toUpperCase());if(!r)return error(c,"Sala no disponible.");let prior=r.seats.findIndex(s=>s?.token===token);if(prior>=0){let s=r.seats[prior];if(s.client&&s.client!==c)return error(c,"Aquesta sessió encara està connectada.");if(c.room&&c.room!==r)detach(c,true);attach(c,r,prior,token,s.name);if(r.host<0)r.host=prior;if(r.started)broadcast(r);else lobby(r);return}
   if(r.started)return error(c,"La partida ja ha començat.");let i=r.seats.indexOf(null);if(i<0)return error(c,"Sala plena.");detach(c,true);attach(c,r,i,token,m.name);lobby(r)}
  const int=(v,n)=>Number.isInteger(v)&&v>=0&&v<n;
  function argsOk(a,E){if(!a||!Array.isArray(a.args))return false;let x=a.args;switch(a.name){
  case "openingRoll":case "roll":case "end":return x.length===0;
  case "openingChoose":return x.length===1&&["first","last"].includes(x[0]);
- case "setupTown":case "setupRoad":case "freeRoad":case "moveRobber":return x.length===1&&int(x[0],a.name==="moveRobber"?E.tiles.length:a.name==="setupTown"?E.vertices.length:E.edges.length);
- case "build":return x.length===2&&["road","town","city","card"].includes(x[0])&&int(x[1],x[0]==="road"?E.edges.length:x[0]==="card"?1:E.vertices.length);
+ case "setupTown":case "moveRobber":return x.length===1&&int(x[0],a.name==="moveRobber"?E.tiles.length:E.vertices.length);
+ case "setupRoad":case "freeRoad":return (x.length===1||x.length===2&&["road","ship"].includes(x[1])&&(x[1]==="road"||E.mode==="seafarers"))&&int(x[0],E.edges.length);
+ case "moveShip":return E.mode==="seafarers"&&x.length===2&&x.every(v=>int(v,E.edges.length));
+ case "build":return x.length===2&&["road","town","city","card",...(E.mode==="seafarers"?["ship"]:[])].includes(x[0])&&int(x[1],["road","ship"].includes(x[0])?E.edges.length:x[0]==="card"?1:E.vertices.length);
  case "trade":return x.length===2&&x.every(v=>int(v,5));
  case "playDev":return x.length===3&&["knight","plenty","monopoly","roads"].includes(x[0])&&int(x[1],5)&&int(x[2],5);
  case "offer":return x.length===5&&int(x[0],E.N)&&int(x[1],5)&&int(x[2],5)&&x[3]>=1&&x[3]<=3&&Number.isInteger(x[3])&&Number.isInteger(x[4])&&x[4]>=1&&x[4]<=3;
@@ -41,7 +43,7 @@ function service(E=island(),random,now=()=>Date.now()){
  }
  function answer(r,c,m){let o=r.offer;if(!o||o.to!==c.seat||m.rev!==r.rev)return error(c,"Oferta no disponible.");let g=r.g,p=g.players[o.from],q=g.players[o.to];if(m.accept===true&&g.phase==="action"&&[o.from,o.to].includes(g.turn)&&p.res[o.give]>=o.n&&q.res[o.take]>=o.m){p.res[o.give]-=o.n;q.res[o.give]+=o.n;q.res[o.take]-=o.m;p.res[o.take]+=o.m;E.note(g,r.E.playerName(g,o.to)+" accepta l’intercanvi de "+r.E.playerName(g,o.from)+".")}else E.note(g,r.E.playerName(g,o.to)+" rebutja l’oferta.");g.log=g.log.slice(0,100);r.offer=null;r.rev++;broadcast(r)}
  function receive(c,m){if(!m||typeof m.kind!=="string"||!m.kind.startsWith("catan_"))return error(c,"Missatge invàlid.");let k=m.kind.slice(6);
-  if(k==="create"||k==="join"){if(typeof m.token!=="string"||!/^[a-zA-Z0-9_-]{32,100}$/.test(m.token))return error(c,"Sessió invàlida.");return k==="create"?create(c,m.token,m.level,m.name,m.count):join(c,m,m.token)}
+  if(k==="create"||k==="join"){if(typeof m.token!=="string"||!/^[a-zA-Z0-9_-]{32,100}$/.test(m.token))return error(c,"Sessió invàlida.");return k==="create"?create(c,m.token,m.level,m.name,m.count,m.mode):join(c,m,m.token)}
   if(k==="leave"){detach(c,true);return send(c,{kind:"left"})}
   let r=c.room;if(!r)return error(c,"Entra en una sala.");
   if(k==="start"){if(r.started||r.host!==c.seat||r.seats.filter(s=>s?.client).length<2)return error(c,"Calen almenys dos jugadors.");r.started=true;r.g=r.E.fresh(r.level);applyNames(r);r.rev++;return broadcast(r)}
