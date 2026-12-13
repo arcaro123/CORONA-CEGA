@@ -48,7 +48,7 @@ function service(E=island(),random,now=()=>Date.now()){
   if(k==="chat"){let msg=typeof m.text==="string"?m.text.trim():"";if(!msg||msg.length>250)return error(c,"Escriu un missatge de fins a 250 caràcters.");if(c.lastChat!==undefined&&now()-c.lastChat<1000)return error(c,"Envia els missatges més a poc a poc.");c.lastChat=now();for(let s of r.seats)if(s?.client)send(s.client,{kind:"chat",side:c.seat,text:msg});return}
   if(k==="announce"||k==="clearIntent"){if(!((k==="announce")?E.announce(r.g,c.seat,m.give,m.take,m.n,m.m):E.clearIntent(r.g,c.seat)))return error(c,"Anunci invàlid.");return broadcast(r)}
   if(k==="marketOffer"){let q=m.to,p=c.seat,f=m.give,t=m.take,n=m.n,k=m.m;if(r.offer||r.g.phase!=="action"||r.g.winner!==null||now()<r.nextAt||p===q||r.g.turn!==q||!r.seats[q]?.client||!argsOk({name:"offer",args:[q,f,t,n,k]})||f===t||r.g.players[p].res[f]<n)return error(c,"Ara no es pot fer aquest intercanvi.");r.offer={from:p,to:q,give:f,take:t,n,m:k,until:now()+30000};r.rev++;return broadcast(r)}
-  if(k==="discard"){if(now()<r.nextAt)return error(c,"Espera que acabi la tirada.");if(!E.discard(r.g,c.seat,m.counts))return error(c,"Tria la quantitat exacta de cartes.");r.rev++;r.nextAt=now();return broadcast(r)}
+  if(k==="discard"){if(!E.discard(r.g,c.seat,m.counts))return error(c,"Tria la quantitat exacta de cartes.");r.rev++;r.nextAt=Math.max(now(),r.nextAt);return broadcast(r)}
   if(k==="rematch"){if(r.g.winner===null)return error(c,"La partida encara no ha acabat.");r.rematch.add(c.seat);r.rev++;maybeRematch(r);return broadcast(r)}
   if(k==="action")return action(r,c,m);if(k==="answer")return answer(r,c,m);return error(c,"Acció desconeguda.")
  }
@@ -60,7 +60,7 @@ function service(E=island(),random,now=()=>Date.now()){
   if(r.offer&&now()>=r.offer.until){E.note(r.g,"L’oferta comercial ha caducat.");r.g.log=r.g.log.slice(0,100);r.offer=null;r.rev++;changed=true}
   if(changed){maybeRematch(r);broadcast(r)}
   if(r.g.winner!==null||r.offer||now()<r.nextAt)continue;
-  if(r.g.phase==="discard"){let p=r.g.discards.findIndex((n,i)=>n>0&&!r.seats[i]);if(p>=0&&E.botDiscard(r.g,p)){r.rev++;r.nextAt=now()+350;broadcast(r)}continue}
+  if(r.g.phase==="discard"){let p=r.g.discards.findIndex((n,i)=>n>0&&!r.seats[i]);if(p>=0&&E.botDiscard(r.g,p)){r.rev++;r.nextAt=now()+(r.g.phase==="robber"&&r.seats[r.g.turn]?.client?0:350);broadcast(r)}continue}
   if(r.seats[r.g.turn])continue;
   let wasRoll=["roll","openingRoll"].includes(r.g.phase);if(E.bot(r.g)){r.rev++;if(wasRoll)r.rollSeq++;r.nextAt=now()+(wasRoll?(r.g.phase==="discard"||r.seats[r.g.turn]?.client?1400:3300):r.seats[r.g.turn]?0:500);broadcast(r)}else r.nextAt=now()+1000
  }}
