@@ -48,7 +48,7 @@ function service(E=island(),random,now=()=>Date.now()){
   if(k==="rematch"){if(r.g.winner===null)return error(c,"La partida encara no ha acabat.");r.rematch.add(c.seat);r.rev++;maybeRematch(r);return broadcast(r)}
   if(k==="action")return action(r,c,m);if(k==="answer")return answer(r,c,m);return error(c,"Acció desconeguda.")
  }
- function maybeRematch(r){let humans=r.seats.map((s,i)=>s?.client?i:-1).filter(i=>i>=0);if(r.g?.winner!==null&&humans.length>=2&&humans.every(i=>r.rematch.has(i))){r.g=E.fresh();r.rematch.clear();r.matchNo++;r.rev++;r.nextAt=0;r.offer=null;return true}return false}
+ function maybeRematch(r){let humans=r.seats.map((s,i)=>s?.client?i:-1).filter(i=>i>=0);if(r.g&&r.g.winner!==null&&humans.length>=2&&r.seats.filter(Boolean).length===humans.length&&humans.every(i=>r.rematch.has(i))){r.g=E.fresh();r.rematch.clear();r.matchNo++;r.rev++;r.nextAt=0;r.offer=null;return true}return false}
  function tick(){for(let r of rooms.values()){
   let changed=false;for(let i=0;i<4;i++){let s=r.seats[i];if(s&&!s.client&&s.until<=now()){r.seats[i]=null;changed=true}}
   if(!r.seats.some(Boolean)){rooms.delete(r.code);continue}
@@ -56,7 +56,7 @@ function service(E=island(),random,now=()=>Date.now()){
   if(r.offer&&now()>=r.offer.until){r.g.log.unshift("L'oferta comercial ha caducat.");r.g.log=r.g.log.slice(0,100);r.offer=null;r.rev++;changed=true}
   if(changed){maybeRematch(r);broadcast(r)}
   if(r.g.winner!==null||r.offer||r.seats[r.g.turn]||now()<r.nextAt)continue;
-  let wasRoll=["roll","openingRoll"].includes(r.g.phase);if(E.bot(r.g)){r.rev++;if(wasRoll)r.rollSeq++;r.nextAt=now()+(wasRoll?3300:r.seats[r.g.turn]?0:500);broadcast(r)}else r.nextAt=now()+1000
+  let wasRoll=["roll","openingRoll"].includes(r.g.phase);if(E.bot(r.g)){r.rev++;if(wasRoll)r.rollSeq++;r.nextAt=now()+(wasRoll?(r.seats[r.g.turn]?.client?1400:3300):r.seats[r.g.turn]?0:500);broadcast(r)}else r.nextAt=now()+1000
  }}
  return {receive,disconnect:c=>detach(c),tick};
 }
