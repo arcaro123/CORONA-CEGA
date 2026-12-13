@@ -6,7 +6,7 @@ function service(E=island(),random,now=()=>Date.now()){
  const error=(c,msg)=>send(c,{kind:"error",msg});
  const seats=r=>r.seats.map(s=>s?{human:true,connected:!!s.client}:null);
  function state(r,c){
-  let g=structuredClone(r.g),p=c.seat;
+  let g=JSON.parse(JSON.stringify(r.g)),p=c.seat;
   g.deck=Array(g.deck.length).fill(null);
   g.players=g.players.map((x,i)=>i===p?x:{res:[x.res.reduce((a,b)=>a+b,0),0,0,0,0],vp:g.winner===null?0:x.vp,knights:x.knights,dev:[],newDev:[],played:x.played,cardCount:x.dev.length+x.newDev.length});
   if(g.lastRoll?.total===7){g.lastRoll.discardTotals=g.lastRoll.delta.map(a=>-a.reduce((n,x)=>n+x,0));g.lastRoll.delta=g.lastRoll.delta.map((a,i)=>i===p?a:[0,0,0,0,0])}
@@ -35,7 +35,7 @@ function service(E=island(),random,now=()=>Date.now()){
  default:return false}}
  function action(r,c,m){if(m.rev!==r.rev)return error(c,"La partida ha canviat. Torna-ho a provar.");if(now()<r.nextAt)return error(c,"Espera que acabi la tirada.");if(r.offer)return error(c,"Hi ha una oferta pendent.");if(r.g.winner!==null||r.g.turn!==c.seat)return error(c,"No és el teu torn.");let a=m.action;if(!argsOk(a))return error(c,"Acció invàlida.");let wasRoll=r.g.phase==="roll";
   if(a.name==="offer"){let [q,f,t,n,k]=a.args,p=c.seat;if(q===p||f===t||r.g.phase!=="action"||r.g.players[p].res[f]<n)return error(c,"Oferta no disponible.");if(r.seats[q]?.client){r.offer={from:p,to:q,give:f,take:t,n,m:k,until:now()+30000};r.rev++;broadcast(r);return}if(r.seats[q])return error(c,"El rival està desconnectat.")}
-  if(!E[a.name](r.g,...a.args))return error(c,"Acció no disponible o oferta rebutjada.");r.rev++;if(wasRoll){r.rollSeq++;r.nextAt=now()+1400}else r.nextAt=now()+100;broadcast(r)
+  if(!E[a.name](r.g,...a.args))return error(c,"Acció no disponible o oferta rebutjada.");r.rev++;if(wasRoll){r.rollSeq++;r.nextAt=now()+1400}else r.nextAt=now();broadcast(r)
  }
  function answer(r,c,m){let o=r.offer;if(!o||o.to!==c.seat||m.rev!==r.rev)return error(c,"Oferta no disponible.");let g=r.g,p=g.players[o.from],q=g.players[o.to];if(m.accept===true&&p.res[o.give]>=o.n&&q.res[o.take]>=o.m){p.res[o.give]-=o.n;q.res[o.give]+=o.n;q.res[o.take]-=o.m;p.res[o.take]+=o.m;g.log.unshift(E.names[o.to]+" accepta l'intercanvi de "+E.names[o.from]+".")}else g.log.unshift(E.names[o.to]+" rebutja l'oferta.");g.log=g.log.slice(0,100);r.offer=null;r.rev++;broadcast(r)}
  function receive(c,m){if(!m||typeof m.kind!=="string"||!m.kind.startsWith("catan_"))return error(c,"Missatge invàlid.");let k=m.kind.slice(6);
@@ -53,7 +53,7 @@ function service(E=island(),random,now=()=>Date.now()){
   if(r.offer&&now()>=r.offer.until){r.g.log.unshift("L'oferta comercial ha caducat.");r.g.log=r.g.log.slice(0,100);r.offer=null;r.rev++;changed=true}
   if(changed)broadcast(r);
   if(r.g.winner!==null||r.offer||r.seats[r.g.turn]||now()<r.nextAt)continue;
-  let wasRoll=r.g.phase==="roll";if(E.bot(r.g)){r.rev++;if(wasRoll)r.rollSeq++;r.nextAt=now()+(wasRoll?3300:500);broadcast(r)}else r.nextAt=now()+1000
+  let wasRoll=r.g.phase==="roll";if(E.bot(r.g)){r.rev++;if(wasRoll)r.rollSeq++;r.nextAt=now()+(wasRoll?3300:r.seats[r.g.turn]?0:500);broadcast(r)}else r.nextAt=now()+1000
  }}
  return {receive,disconnect:c=>detach(c),tick};
 }
