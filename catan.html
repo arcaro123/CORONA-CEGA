@@ -18,7 +18,13 @@
 .producing-coin{filter:drop-shadow(0 0 4px #ffedac)}
 @media(prefers-reduced-motion:no-preference){.piece-arrive{animation:placePiece .32s cubic-bezier(.2,.8,.25,1) both;transform-box:fill-box;transform-origin:center}.producing-coin{animation:coinGlow 1.5s ease-in-out infinite alternate}@keyframes placePiece{from{transform:translateY(-7px) scale(.8);opacity:.2}to{transform:none;opacity:1}}@keyframes coinGlow{from{filter:drop-shadow(0 0 2px #ffe4a0)}to{filter:drop-shadow(0 0 6px #fff3bb)}}}
 @media(max-width:650px){.board-panel{padding:4px}.board-tools button{min-height:44px}.board-stage.zoomed .board{width:175%}.legend{font-size:10px;padding:6px}.board-tools{font-size:11px}}
-</style></head><body><header><div><small>Corona Cega · Col·lecció de jocs</small><h1>Catan <span style="color:#e5c27e">· Regnes de l'illa</span></h1></div><nav><button id="back">← Menú</button><button id="onlineBtn" class="primary">Jugar en línia</button><button id="rulesBtn">Normes</button><button id="newBtn">Nova partida</button></nav></header><div id="onlineBanner" class="online-banner" hidden><span id="onlineInfo"></span><button id="leaveOnline">Sortir de la sala</button></div><div id="offerBanner" class="online-banner offer-banner" hidden><span id="offerText"></span><div id="offerButtons"><button id="acceptOffer" class="primary">Acceptar</button><button id="declineOffer">Rebutjar</button></div></div><main class="layout"><aside class="panel left"><h2>Jugadors</h2><div id="players" class="players"></div><div class="subhead"><h3>Historial</h3></div><div id="log" class="log"></div></aside><section class="board-panel"><div class="status"><div><strong id="turn"></strong><small id="phase"></small></div><div class="dice" id="dice"></div></div><section id="rollReport" class="roll-report" hidden aria-label="Última tirada i recursos obtinguts"><div class="roll-report-head"><span id="rollWho"></span><strong id="rollNumber"></strong><small id="rollExtra"></small></div><div id="rollRecipients" class="roll-recipients"></div></section><div class="board-tools"><span>Tauler de l’illa</span><button id="zoomBoard" aria-pressed="false" title="Amplia el tauler per veure les peces">＋ Ampliar</button></div><div class="board-stage" id="boardStage"><div id="rollOverlay" class="roll-overlay" hidden role="status" aria-live="polite"><div class="roll-card"><div class="eyebrow" id="rollOverlayWho"></div><div id="bigDice" class="big-dice"></div><div id="rollTotal" class="roll-total"></div><div id="rollCaption" class="roll-caption"></div></div></div><svg id="board" class="board" viewBox="0 0 620 540" role="group" aria-label="Tauler d'hexàgons interactiu"></svg></div><div class="legend"><span>⌂ Poblat · 1 punt</span><span>♜ Ciutat · 2 punts</span><span>━ Camí</span><span>⚓ Port</span><span class="blocked-label">◆ Bandoler</span><span class="production-label">● Producció</span></div></section><aside class="panel"><div class="eyebrow">El teu territori</div><h2>Recursos</h2><div id="resources" class="resources"></div><div id="hint" class="hint" aria-live="polite"></div><div class="actions" id="actions"></div><section id="commerce"><div class="subhead"><h3>Comerç</h3><small id="ratio"></small></div><div class="trade"><label>Ofereixes<select id="give"></select></label><label>Vols rebre<select id="take"></select></label><button id="bank">Intercanvi amb el banc</button><label>Rival<select id="partner"></select></label><label>Quantitat que ofereixes<select id="amount"><option>1</option><option>2</option><option>3</option></select></label><button id="offer">Proposa un recurs al rival</button></div></section><div class="subhead"><h3>Desenvolupament</h3><small id="deck"></small></div><div id="cards" class="actions"></div><div class="trade" id="devResources" hidden><label>Recurs de carta<select id="devFirst"></select></label><label>Segon recurs (abundància)<select id="devSecond"></select></label></div></aside></main><footer>Regnes de l'illa · Versió 1.3 · Joc independent inspirat en les mecàniques de Catan · Individual i sales privades en línia</footer>
+
+/* Sharper framing to complement the physical board components. */
+.panel,.board-panel,.player,.resource,.status,.roll-report,.roll-recipient,.hint,.online-banner,.board-stage,.room-code,.room-seats>div{border-radius:3px}
+button,select,.online-entry input{border-radius:3px}
+dialog,.roll-card{border-radius:5px}
+.board-panel{background:linear-gradient(145deg,#294b4e,#18363b);border-color:#9c906d}
+</style></head><body><header><div><small>Corona Cega · Col·lecció de jocs</small><h1>Catan <span style="color:#e5c27e">· Regnes de l'illa</span></h1></div><nav><button id="back">← Menú</button><button id="onlineBtn" class="primary">Jugar en línia</button><button id="rulesBtn">Normes</button><button id="newBtn">Nova partida</button></nav></header><div id="onlineBanner" class="online-banner" hidden><span id="onlineInfo"></span><button id="leaveOnline">Sortir de la sala</button></div><div id="offerBanner" class="online-banner offer-banner" hidden><span id="offerText"></span><div id="offerButtons"><button id="acceptOffer" class="primary">Acceptar</button><button id="declineOffer">Rebutjar</button></div></div><main class="layout"><aside class="panel left"><h2>Jugadors</h2><div id="players" class="players"></div><div class="subhead"><h3>Historial</h3></div><div id="log" class="log"></div></aside><section class="board-panel"><div class="status"><div><strong id="turn"></strong><small id="phase"></small></div><div class="dice" id="dice"></div></div><section id="rollReport" class="roll-report" hidden aria-label="Última tirada i recursos obtinguts"><div class="roll-report-head"><span id="rollWho"></span><strong id="rollNumber"></strong><small id="rollExtra"></small></div><div id="rollRecipients" class="roll-recipients"></div></section><div class="board-tools"><span>Tauler de l’illa</span><button id="zoomBoard" aria-pressed="false" title="Amplia el tauler per veure les peces">＋ Ampliar</button></div><div class="board-stage" id="boardStage"><div id="rollOverlay" class="roll-overlay" hidden role="status" aria-live="polite"><div class="roll-card"><div class="eyebrow" id="rollOverlayWho"></div><div id="bigDice" class="big-dice"></div><div id="rollTotal" class="roll-total"></div><div id="rollCaption" class="roll-caption"></div></div></div><svg id="board" class="board" viewBox="0 0 620 540" role="group" aria-label="Tauler d'hexàgons interactiu"></svg></div><div class="legend"><span>⌂ Poblat · 1 punt</span><span>♜ Ciutat · 2 punts</span><span>━ Camí</span><span>⚓ Port</span><span class="blocked-label">◆ Bandoler</span><span class="production-label">● Producció</span></div></section><aside class="panel"><div class="eyebrow">El teu territori</div><h2>Recursos</h2><div id="resources" class="resources"></div><div id="hint" class="hint" aria-live="polite"></div><div class="actions" id="actions"></div><section id="commerce"><div class="subhead"><h3>Comerç</h3><small id="ratio"></small></div><div class="trade"><label>Ofereixes<select id="give"></select></label><label>Vols rebre<select id="take"></select></label><button id="bank">Intercanvi amb el banc</button><label>Rival<select id="partner"></select></label><label>Quantitat que ofereixes<select id="amount"><option>1</option><option>2</option><option>3</option></select></label><button id="offer">Proposa un recurs al rival</button></div></section><div class="subhead"><h3>Desenvolupament</h3><small id="deck"></small></div><div id="cards" class="actions"></div><div class="trade" id="devResources" hidden><label>Recurs de carta<select id="devFirst"></select></label><label>Segon recurs (abundància)<select id="devSecond"></select></label></div></aside></main><footer>Regnes de l'illa · Versió 1.4 · Joc independent inspirat en les mecàniques de Catan · Individual i sales privades en línia</footer>
 <dialog id="onlineDialog"><div class="dialog-top"><h2>Jugar en línia</h2><button id="closeOnline">Tancar</button></div><p>Juga amb amics: de 2 a 4 persones. Les places lliures les ocuparà la IA.</p><div id="onlineEntry" class="online-entry"><button id="createRoom" class="primary">Crear sala privada</button><label for="roomCode">Codi de la sala</label><input id="roomCode" maxlength="8" autocomplete="off" placeholder="AB12CD34"><button id="joinRoom">Entrar a la sala</button></div><div id="roomWaiting" hidden><p>Comparteix aquest codi amb els teus amics:</p><div class="room-code"><strong id="shownCode"></strong><button id="copyCode">Copiar</button></div><div id="roomSeats" class="room-seats"></div><button id="startRoom" class="primary" disabled>Començar partida</button><button id="cancelRoom">Sortir de la sala</button></div><p id="onlineStatus" role="status" aria-live="polite"></p></dialog><dialog id="leaveDialog"><h2>Sortir de la sala?</h2><p>La IA ocuparà la teva plaça si la partida continua. Tornaràs al teu joc individual.</p><div class="dialog-top"><button id="cancelLeave">Cancel·lar</button><button id="confirmLeave" class="primary">Sortir</button></div></dialog><dialog id="rules"><div class="dialog-top"><h2>Normes i objectiu</h2><button id="closeRules">Tancar</button></div><p>Guanya si arribes a 10 punts durant el teu torn. Cada poblat val 1 punt, cada ciutat 2, i la carretera més llarga (mínim 5) i el major exèrcit (mínim 3 cavallers) valen 2 punts cadascun.</p><p><b>Inici:</b> col·loca dos poblats i els seus camins, per ordre d'anada i tornada. Els poblats han d'estar separats per almenys una intersecció buida. El segon poblat dona els recursos dels terrenys adjacents.</p><p><b>Un torn:</b> tira els daus, rep recursos pels terrenys amb el número obtingut, comercia i construeix. Els poblats donen un recurs i les ciutats en donen dos. Amb un 7, les mans de més de 7 cartes descarten automàticament la meitat i mous el bandoler a un altre terreny. Aquest bloqueja la producció i roba un recurs aleatori d'un rival adjacent.</p><p><b>Comerç:</b> el banc canvia 4 recursos iguals per 1; els ports redueixen el cost a 3:1 o 2:1. Proposa també intercanvis a les IA, que els accepten segons les seves necessitats.</p><p><b>Construcció:</b> camí (fusta + argila), poblat (fusta + argila + llana + blat), ciutat (2 blat + 3 mineral), desenvolupament (llana + blat + mineral). Els camins han de connectar-se a la teva xarxa, i els poblats respecten la distància mínima. Les cartes de desenvolupament es poden jugar a partir del torn següent; els punts de victòria compten immediatament.</p><p>Primera versió: els descarts i la tria de víctima del bandoler són automàtics. Partida individual contra tres bots o sala privada de 2 a 4 persones. Les places lliures són bots. En línia, el servidor valida els torns i els intercanvis amb jugadors necessiten acceptació. El joc individual es desa en aquest navegador; les sales són temporals.</p></dialog><dialog id="confirmNew"><h2>Nova partida?</h2><p>La partida desada es substituirà per una illa nova.</p><div class="dialog-top"><button id="cancelNew">Cancel·lar</button><button class="primary" id="confirmReset">Començar</button></div></dialog><dialog id="win"><div class="win-icon">♛</div><h2 id="winner"></h2><p id="winText"></p><button class="primary" id="again">Nova partida</button><button id="view">Veure el tauler</button></dialog>
 <script src="./catan-engine.js?v=12"></script><script>const E=island(),$=id=>document.getElementById(id),icons=["🌲","▰","🐑","🌾","◆"],terrain=["#527b55","#ba7354","#9dbb73","#d1b75f","#8c9696","#d9c19a"],cardNames={knight:"Cavaller",plenty:"Any d'abundància",monopoly:"Monopoli",roads:"Dos camins"};
 let g,selected=null,busy=false,timer=null,winShown=false,rolling=false,me=0,online=false,ws=null,room="",rev=0,rollSeq=0,seats=[],offerPending=null,connected=false,requestPending=false,reconnectTimer=null,token=null,lobbyCode="",opening=false;const storeKey="regnes-illa-v1";
@@ -111,23 +117,77 @@ function drawTerrain(art,r,i){
  }
  for(let n=0;n<14;n++){let x=-49+rnd(n+130)*98,y=-49+rnd(n+160)*98;add(art,"circle",{cx:x,cy:y,r:.65,fill:"#f9eac5",opacity:.25})}
 }
-function roadArt(root,a,b,p,animate){let dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),angle=Math.atan2(dy,dx)*180/Math.PI;let group=add(root,"g",{transform:"translate("+((a.x+b.x)/2)+" "+((a.y+b.y)/2)+") rotate("+angle+")","pointer-events":"none","data-road":p});let z=add(group,"g",{class:animate?"piece-arrive":""});let w=len-14;add(z,"rect",{x:-w/2,y:-4,width:w,height:10,rx:3,fill:"#172d31",opacity:.8});add(z,"rect",{x:-w/2,y:-5.5,width:w,height:9,rx:2.8,fill:"url(#piece"+p+")",stroke:piecePalette[p][2],"stroke-width":1.5});artPath(z,"M"+(-w/2+4)+" -3.2H"+(w/2-4),"none",piecePalette[p][0],1.3);artPath(z,"M"+(-w/2+6)+" 1H"+(w/2-6),"none",piecePalette[p][2],.8).setAttribute("opacity",".55")}
-function buildingArt(root,v,b,animate){let group=add(root,"g",{transform:"translate("+v.x+" "+v.y+")","pointer-events":"none","data-building":b.kind,"data-owner":b.p});let z=add(group,"g",{class:animate?"piece-arrive":""});let p=piecePalette[b.p],fill="url(#piece"+b.p+")",city=b.kind==="city";add(z,"ellipse",{cy:8,rx:city?18:13,ry:city?6:5,fill:"#132f32",opacity:.65});if(city){
- artPath(z,"M-17 9V-5L-12 -10 -7 -5V-12L0 -19 7 -12V-5L12 -10 17 -5V9Z",fill,"#263837",1.8);
- artPath(z,"M-17 -5L-12 -10 -7 -5 -12 -3Z M-7 -12L0 -19 7 -12 0 -9Z M7 -5L12 -10 17 -5 12 -3Z",p[0],p[2],.8);
- artPath(z,"M-17 6H17V10H-17Z",p[2],"#e5d6ad",.6);add(z,"rect",{x:-3,y:0,width:6,height:9,rx:1,fill:"#263837"});
- for(let x of [-12,0,12])add(z,"rect",{x:x-1.6,y:x===0?-10:-3,width:3.2,height:4,rx:.7,fill:"#f8e6ab"});
+/* 1.4 — carved wood and masonry, with hard, readable silhouettes. */
+function roadArt(root,a,b,p,animate){
+ let dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),angle=Math.atan2(dy,dx)*180/Math.PI;
+ let group=add(root,"g",{transform:"translate("+((a.x+b.x)/2)+" "+((a.y+b.y)/2)+") rotate("+angle+")","pointer-events":"none","data-road":p});
+ let z=add(group,"g",{class:animate?"piece-arrive":""}),w=len-13,l=-w/2,r=w/2,c=piecePalette[p];
+ artPath(z,"M"+l+" -3H"+r+"V7H"+l+"Z","#142d2d").setAttribute("opacity",".63");
+ artPath(z,"M"+l+" -4H"+r+"V5H"+l+"Z",c[2],"#28291e",.9);
+ artPath(z,"M"+l+" -6H"+(r-2)+"L"+r+" -4H"+(l+2)+"Z",c[0],"#39372b",.45);
+ artPath(z,"M"+(l+2)+" -4H"+r+"V1H"+(l+2)+"Z",c[1],"#302d25",.6);
+ // Tinted wood grain follows the length; the side remains dark end-grain.
+ for(let k=0;k<4;k++){let x=l+5+k*6;artPath(z,"M"+x+" -2.6l"+(6+(k%2)*2)+" .4 -3 .6","none",k%2?c[0]:c[2],.55).setAttribute("opacity",".76")}
+ for(let x of [l+4,r-4]){artPath(z,"M"+x+" -4V1","none","#2e3027",.7);add(z,"rect",{x:x-.65,y:-2.7,width:1.3,height:1.3,fill:"#c3b39a"})}
+ artPath(z,"M"+(l+2)+" 3H"+(r-1),"none",c[0],.55).setAttribute("opacity",".38");
+}
+function masonry(z,x,y,w,height,rows=3){
+ for(let j=1;j<rows;j++){let yy=y+j*height/rows;artPath(z,"M"+x+" "+yy+"h"+w,"none","#655b46",.48).setAttribute("opacity",".75")}
+ for(let j=0;j<rows;j++)for(let xx=x+3+(j%2)*2.5;xx<x+w-.7;xx+=5){let yy=y+j*height/rows;artPath(z,"M"+xx+" "+yy+"v"+(height/rows),"none","#776951",.42).setAttribute("opacity",".65")}
+}
+function buildingArt(root,v,b,animate){
+ let group=add(root,"g",{transform:"translate("+v.x+" "+v.y+")","pointer-events":"none","data-building":b.kind,"data-owner":b.p});
+ let z=add(group,"g",{class:animate?"piece-arrive":""}),c=piecePalette[b.p],city=b.kind==="city";
+ let base=city?17:12;
+ artPath(z,"M"+(-base)+" 8L"+(base-4)+" 8 "+(base+4)+" 13 "+(-base+3)+" 13Z","#142c2b").setAttribute("opacity",".6");
+ if(!city){
+  // Stone house with an asymmetric pitched roof, side wall and projecting chimney.
+  artPath(z,"M-12 8L-12 -4 -2 -12 9 -5 13 -8 13 5 9 10 -12 10Z","#9a8b70","#2b302a",1);
+  artPath(z,"M-12 -3H8V9H-12Z","#d3c3a2","#504c3d",.75);
+  masonry(z,-11.5,-2.5,19,11,3);
+  artPath(z,"M8 -3L13 -7V5L8 9Z","#817761","#504c3d",.8);
+  artPath(z,"M-15 -4L-3 -17 10 -7 8 -2 -3 -12 -12 -2Z",c[0],"#2a302b",1.15);
+  artPath(z,"M-3 -17L4 -20 17 -10 10 -7Z",c[1],"#2a302b",.9);
+  artPath(z,"M-3 -16L10 -6 8 -2 -3 -12Z",c[2],"#37382d",.65);
+  for(let k=0;k<3;k++)artPath(z,"M"+(k*3)+" "+(-17+k*2)+"l5 -2","none",c[2],.7);
+  artPath(z,"M6 -15V-21L9 -22 11 -20V-12Z","#9a907a","#4c493b",.6);
+  artPath(z,"M6 -21L9 -22 11 -20 8 -19Z","#c6b89a");
+  add(z,"rect",{x:-4,y:2,width:5,height:7,fill:"#3a3529",stroke:"#706147","stroke-width":.6});
+  artPath(z,"M-1.5 2V9","none","#9c7951",.5);
+  add(z,"rect",{x:-9,y:-.5,width:3.5,height:3.5,fill:"#34474a",stroke:"#efe0b9","stroke-width":.7});
+  artPath(z,"M-7.25 -.5V3M-9 1.25H-5.5","none","#cfbc91",.45);
+  artPath(z,"M-13 9H8L12 6V10L8 12H-13Z",c[2],"#29312c",.7);
+  artPath(z,"M-12 9H8","none",c[0],1.2);
  }else{
- artPath(z,"M-11 8V-3L0 -13 11 -3V8Z",fill,"#263837",1.7);artPath(z,"M-13 -3L0 -15 13 -3 10 0 0 -9 -10 0Z",p[0],p[2],1.1);artPath(z,"M5 -1L11 -3V8H5Z",p[2]).setAttribute("opacity",".65");add(z,"rect",{x:-2.7,y:1,width:5.4,height:7,rx:.8,fill:"#263837"});add(z,"rect",{x:-8,y:-1,width:3.6,height:3.6,rx:.5,fill:"#ffe9b0"});
+  // Fortified town: squared battlements, two flanking towers and a stone keep.
+  artPath(z,"M-17 8V-7H-11V-14H-6V-20H-2V-16H2V-20H7V-14H12V-8H17V8Z","#9b9177","#252e29",1.2);
+  artPath(z,"M-8 -14L-4 -18H8L12 -14V5L8 9H-8Z","#827763","#504c3e",.8);
+  artPath(z,"M-8 -15V-20H-5V-17H-2V-20H2V-17H5V-20H8V3H-8Z","#d6c6a5","#4f4a3c",.9);
+  masonry(z,-7.5,-14.5,15,17,5);
+  for(let x of [-4,3])add(z,"rect",{x,y:-11,width:2,height:5,fill:"#344347"});
+  // crenellated front wall and end towers
+  artPath(z,"M-17 10V-9H-14V-6H-11V-9H-8V10Z","#c5b495","#4e4b3b",.8);
+  artPath(z,"M8 10V-9H11V-6H14V-9H17V10Z","#c5b495","#4e4b3b",.8);
+  masonry(z,-16.5,-5.5,8,15,4);masonry(z,8.5,-5.5,8,15,4);
+  artPath(z,"M-8 9V-2H-5V0H-2V-2H2V0H5V-2H8V9Z","#a99b80","#544c3e",.75);
+  masonry(z,-7.5,1,15,8,2);
+  artPath(z,"M-3 10V5Q0 0 3 5V10Z","#38372d","#d3c3a1",.55);
+  for(let x of [-13,12])add(z,"rect",{x,y:-3,width:2.1,height:4,fill:"#3b4948"});
+  artPath(z,"M-18 10H17L20 7V11L17 14H-18Z",c[2],"#29312b",.9);
+  artPath(z,"M-17 10H17","none",c[0],1.6);
+  // Large heraldic roof and pennant retain instant owner recognition.
+  artPath(z,"M-7 -15L-3 -19H8L11 -15 7 -12H-7Z",c[1],"#3b3b30",.7);
+  artPath(z,"M-5 -14H7","none",c[0],.8);
+  artPath(z,"M0 -19V-28","none","#49483b",1);
+  artPath(z,"M.5 -27H10L7 -24 10 -21H.5Z",c[1],"#353b31",.65);
+  artPath(z,"M2 -26H8","none",c[0],.6);
  }
- // A visible player-colour base and distinct silhouette, independent of terrain hue.
- artPath(z,city?"M-16 10H16":"M-10 9H10","none",p[0],1.6);
- add(group,"title",{},E.names[b.p]+" · "+(city?"Ciutat":"Poblat"));
+ add(group,"title",{},E.names[b.p]+" · "+(city?"Ciutat fortificada":"Poblat de pedra"));
 }
 function robberArt(group,x,y,old){let anchor=add(group,"g",{transform:"translate("+x+" "+(y-27)+")","pointer-events":"none","data-bandoler":"true"}),z=add(anchor,"g");if(old&&old.robber!==g.robber){let t=E.tiles[old.robber];if(t)add(z,"animateTransform",{attributeName:"transform",type:"translate",from:(t.x-x)+" "+(t.y-y),to:"0 0",dur:".35s",fill:"freeze"})}add(z,"ellipse",{cy:13,rx:12,ry:4,fill:"#13292c",opacity:.65});artPath(z,"M-10 11L-8 -3 -5 -10 0 -16 5 -10 8 -3 10 11Z","#27363a","#f2d6a5",1.1);artPath(z,"M0 -16L-6 -6 -4 0 4 0 6 -6Z","#455254","#17272c",.8);artPath(z,"M-3 -6Q0 -9 3 -6V-3H-3Z","#131f25");artPath(z,"M-5 1L0 6 5 1M-3 6l-2 5M3 6l2 5","none","#7a8178",.8);add(z,"rect",{x:-10,y:11,width:20,height:4,rx:2,fill:"#653f3c",stroke:"#dca48a","stroke-width":.7});add(anchor,"title",{},"Bandoler · producció bloquejada")}
 function draw(){
- let root=$("board");root.replaceChildren();let defs=add(root,"defs");gradient(defs,"sea",["#5b9294","#2d6370","#153b4d"],true);gradient(defs,"coin",["#fff6d8","#eedbb3","#cdb085"]);for(let k=0;k<6;k++)gradient(defs,"land"+k,tilePalette[k]);for(let p=0;p<4;p++)gradient(defs,"piece"+p,piecePalette[p]);
- add(root,"rect",{width:620,height:540,rx:15,fill:"url(#sea)"});
+ let root=$("board");root.replaceChildren();let defs=add(root,"defs");gradient(defs,"sea",["#5b9294","#2d6370","#153b4d"],true);gradient(defs,"coin",["#f2e7ca","#dac7a0","#bda27a"]);for(let k=0;k<6;k++)gradient(defs,"land"+k,tilePalette[k]);for(let p=0;p<4;p++)gradient(defs,"piece"+p,piecePalette[p]);
+ add(root,"rect",{width:620,height:540,rx:3,fill:"url(#sea)"});
  for(let i=0;i<64;i++){let x=(i*173+31)%620,y=(i*97+19)%540;artPath(root,"M"+x+" "+y+"q8 -5 16 0t16 0","none","#b4d7d4",i%3===0?1.6:.8).setAttribute("opacity",i%3===0?".25":".12")}
  let human=g.turn===me&&!busy&&!requestPending&&!offerPending&&(!online||connected)&&g.winner===null;
  let old=artworkPrevious,points=t=>t.vs.map(v=>E.vertices[v].x+","+E.vertices[v].y).join(" ");
@@ -138,8 +198,21 @@ function draw(){
  add(group,"polygon",{points:pts,fill:"url(#land"+k+")",stroke:"#8d7854","stroke-width":3,"stroke-linejoin":"round"});let clip=add(defs,"clipPath",{id:"hex"+i});add(clip,"polygon",{points:pts});let art=add(group,"g",{"clip-path":"url(#hex"+i+")","pointer-events":"none"});drawTerrain(add(art,"g",{transform:"translate("+x+" "+y+")"}),r,i);
  let inset=t.vs.map(v=>{let q=E.vertices[v];return (x+(q.x-x)*.94)+","+(y+(q.y-y)*.94)}).join(" ");add(group,"polygon",{points:inset,fill:"none",stroke:"#f2dfb3","stroke-width":1.3,"stroke-opacity":.73,"pointer-events":"none"});
  let producing=matching&&last.active.includes(i)&&g.robber!==i,blocked=g.robber===i,shortage=matching&&last.shortage.includes(i);if(producing||blocked||shortage)add(group,"polygon",{points:inset,fill:producing?"#fff0a0":"#342e30","fill-opacity":producing?.19:.25,stroke:producing?"#ffe491":"#f5a48a","stroke-width":3.4,class:producing?"producing-hex":"blocked-hex","pointer-events":"none"});
- let num=g.tokens[i];if(num){let coin=add(group,"g",{class:producing?"producing-coin":"","pointer-events":"none"});add(coin,"circle",{cx:x,cy:y+2,r:19.2,fill:"#263a38",opacity:.52});add(coin,"circle",{cx:x,cy:y,r:19,fill:"url(#coin)",stroke:producing?"#fff4ba":"#806b4e","stroke-width":producing?2.4:1.5});add(coin,"circle",{cx:x,cy:y,r:16.5,fill:"none",stroke:"#bca37d","stroke-width":.7});let ink=[6,8].includes(num)?"#9e302d":"#303c39";add(coin,"text",{x,y:y+4,"text-anchor":"middle","font-family":"Georgia,serif","font-size":19,"font-weight":800,fill:ink},num);let n=6-Math.abs(7-num);for(let j=0;j<n;j++)add(coin,"circle",{cx:x+(j-(n-1)/2)*4,cy:y+10.5,r:1.3,fill:ink})}
- else{add(group,"rect",{x:x-24,y:y-8,width:48,height:16,rx:7,fill:"#e8cea0",stroke:"#a88350"});add(group,"text",{x,y:y+3,"text-anchor":"middle","font-size":9,fill:"#664c33","font-weight":800},"DESERT")}
+ let num=g.tokens[i];if(num){
+  // Octagonal carved-ivory markers: flat bevels, engraved numerals, visible pips.
+  let coin=add(group,"g",{transform:"translate("+x+" "+y+")",class:producing?"producing-coin":"","pointer-events":"none"});
+  let oct="M-8 -19H8L19 -8V8L8 19H-8L-19 8V-8Z";
+  artPath(coin,oct,"#23342f").setAttribute("transform","translate(0 3)");
+  artPath(coin,oct,"url(#coin)",producing?"#fff0b0":"#776142",producing?2:1.3);
+  artPath(coin,"M-8 -19H8L19 -8 15 -7 6 -15H-6L-15 -6 -19 -8Z","#fff0ce");
+  artPath(coin,"M19 -8V8L8 19H-8L-19 8 -15 7 -6 15H6L15 6Z","#b59a72").setAttribute("opacity",".85");
+  artPath(coin,"M-6 -15H6L15 -6V6L6 15H-6L-15 6V-6Z","none","#9f8b68",.65);
+  for(let j=0;j<4;j++)artPath(coin,"M"+(-12+j*6)+" -11l2 -.6","none","#9a8660",.45).setAttribute("opacity",".4");
+  let ink=[6,8].includes(num)?"#92382b":"#343a30";
+  add(coin,"text",{x:0,y:4,"text-anchor":"middle","font-family":"Georgia,serif","font-size":19,"font-weight":800,fill:ink},num);
+  let n=6-Math.abs(7-num);for(let j=0;j<n;j++){let dx=(j-(n-1)/2)*4;artPath(coin,"M"+dx+" 8.5l1.5 1.6 -1.5 1.6 -1.5 -1.6Z",ink)}
+ }
+ else{artPath(group,"M"+(x-24)+" "+(y-8)+"h48v16h-48Z","#e8cea0","#a88350",.9);add(group,"text",{x,y:y+3,"text-anchor":"middle","font-size":9,fill:"#664c33","font-weight":800},"DESERT")}
  if(blocked)robberArt(group,x,y,old);
  if(human&&g.phase==="robber"&&g.robber!==i){let hit=add(group,"polygon",{points:inset,fill:"#f5d68a","fill-opacity":.15,stroke:"#ffe1a0","stroke-width":3,class:"target"});clickable(hit,()=>act("moveRobber",i),"Mou el bandoler a "+terrainNames[k])}
  });
