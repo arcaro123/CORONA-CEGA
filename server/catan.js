@@ -8,8 +8,8 @@ function service(E=island(),random,now=()=>Date.now()){
  function state(r,c){
   let g=JSON.parse(JSON.stringify(r.g)),p=c.seat;g.intents??=r.seats.map(()=>null);for(let i=0;i<r.seats.length;i++)if(!r.seats[i])g.intents[i]=r.E.botIntent(r.g,i);
   g.deck=Array(g.deck.length).fill(null);
-  g.players=g.players.map((x,i)=>i===p?x:{res:[x.res.reduce((a,b)=>a+b,0),0,0,0,0],vp:g.winner===null?0:x.vp,knights:x.knights,dev:[],newDev:[],played:x.played,cardCount:x.dev.length+x.newDev.length});
-  if(g.lastRoll?.total===7){g.lastRoll.discardTotals=g.lastRoll.delta.map(a=>-a.reduce((n,x)=>n+x,0));g.lastRoll.delta=g.lastRoll.delta.map((a,i)=>i===p?a:[0,0,0,0,0])}
+  g.players=g.players.map((x,i)=>i===p?x:{res:r.E.R.map((_,j)=>j?0:x.res.reduce((a,b)=>a+b,0)),vp:g.winner===null?0:x.vp,knights:x.knights,dev:[],newDev:[],played:x.played,cardCount:x.dev.length+x.newDev.length,...(r.E.mode==="cities"?{improvements:x.improvements,defender:x.defender,progress:[],progressCount:x.progress.length}:{}),...(r.E.mode==="traders"?{wagon:x.wagon,loaded:x.loaded,origin:x.origin,deliveries:x.deliveries,fish:x.fish,gold:x.gold,wagonMoved:x.wagonMoved}:{} )});if(g.progressDecks)g.progressDecks=g.progressDecks.map(d=>Array(d.length).fill(null));
+  if(g.lastRoll?.total===7){g.lastRoll.discardTotals=g.lastRoll.delta.map(a=>-a.reduce((n,x)=>n+x,0));g.lastRoll.delta=g.lastRoll.delta.map((a,i)=>i===p?a:r.E.R.map(()=>0))}
   send(c,{kind:"state",code:r.code,side:p,g,seats:seats(r),host:r.host,rev:r.rev,rollSeq:r.rollSeq,matchNo:r.matchNo,locked:now()<r.nextAt,rematch:[...r.rematch||[]],offer:r.offer?{...r.offer}:null})
  }
  function broadcast(r){for(let s of r.seats)if(s?.client)state(r,s.client)}
@@ -22,7 +22,7 @@ function service(E=island(),random,now=()=>Date.now()){
  }
  function attach(c,r,i,token,name){c.room=r;c.seat=i;r.seats[i]={client:c,token,until:0,name:r.E.cleanName(name)||r.E.names[i]};clients.add(c)}
  function applyNames(r){if(r.g)r.g.names=r.seats.map((s,i)=>s?.name||r.E.names[i])}
- function create(c,token,level,name,count,mode){if(rooms.size>=60)return error(c,"Servidor ple.");detach(c,true);let code;do{code=random().slice(0,8).toUpperCase()}while(rooms.has(code));let N=[4,5,6].includes(count)?count:4;let r={E:N===4&&mode!=="seafarers"?E:island(Math.random,N,mode),code,host:0,seats:Array(N).fill(null),started:false,g:null,rev:0,rollSeq:0,nextAt:0,offer:null,rematch:new Set(),matchNo:1,level:E.difficulty(level)};rooms.set(code,r);attach(c,r,0,token,name);lobby(r)}
+ function create(c,token,level,name,count,mode){if(rooms.size>=60)return error(c,"Servidor ple.");detach(c,true);let code;do{code=random().slice(0,8).toUpperCase()}while(rooms.has(code));let N=[4,5,6].includes(count)?count:4;let r={E:N===4&&!["seafarers","cities","traders"].includes(mode)?E:island(Math.random,N,mode),code,host:0,seats:Array(N).fill(null),started:false,g:null,rev:0,rollSeq:0,nextAt:0,offer:null,rematch:new Set(),matchNo:1,level:E.difficulty(level)};rooms.set(code,r);attach(c,r,0,token,name);lobby(r)}
  function join(c,m,token){let r=rooms.get(String(m.code||"").trim().toUpperCase());if(!r)return error(c,"Sala no disponible.");let prior=r.seats.findIndex(s=>s?.token===token);if(prior>=0){let s=r.seats[prior];if(s.client&&s.client!==c)return error(c,"Aquesta sessió encara està connectada.");if(c.room&&c.room!==r)detach(c,true);attach(c,r,prior,token,s.name);if(r.host<0)r.host=prior;if(r.started)broadcast(r);else lobby(r);return}
   if(r.started)return error(c,"La partida ja ha començat.");let i=r.seats.indexOf(null);if(i<0)return error(c,"Sala plena.");detach(c,true);attach(c,r,i,token,m.name);lobby(r)}
  const int=(v,n)=>Number.isInteger(v)&&v>=0&&v<n;
@@ -32,10 +32,17 @@ function service(E=island(),random,now=()=>Date.now()){
  case "setupTown":case "moveRobber":return x.length===1&&int(x[0],a.name==="moveRobber"?E.tiles.length:E.vertices.length);
  case "setupRoad":case "freeRoad":return (x.length===1||x.length===2&&["road","ship"].includes(x[1])&&(x[1]==="road"||E.mode==="seafarers"))&&int(x[0],E.edges.length);
  case "moveShip":return E.mode==="seafarers"&&x.length===2&&x.every(v=>int(v,E.edges.length));
- case "build":return x.length===2&&["road","town","city","card",...(E.mode==="seafarers"?["ship"]:[])].includes(x[0])&&int(x[1],["road","ship"].includes(x[0])?E.edges.length:x[0]==="card"?1:E.vertices.length);
- case "trade":return x.length===2&&x.every(v=>int(v,5));
+ case "build":return x.length===2&&Object.hasOwn(E.costs,x[0])&&int(x[1],["road","ship"].includes(x[0])?E.edges.length:x[0]==="card"?1:E.vertices.length);
+ case "activate":case "promote":case "chase":return E.mode==="cities"&&x.length===1&&int(x[0],E.vertices.length);
+ case "moveGuard":return E.mode==="cities"&&x.length===2&&x.every(v=>int(v,E.vertices.length));
+ case "improve":return E.mode==="cities"&&x.length===1&&int(x[0],3);
+ case "playProgress":return E.mode==="cities"&&x.length===2&&Object.hasOwn(E.progressNames,x[0])&&int(x[1],E.R.length);
+ case "bridge":case "caravan":return E.mode==="traders"&&x.length===1&&int(x[0],E.edges.length);
+ case "moveWagon":return E.mode==="traders"&&x.length===1&&int(x[0],E.vertices.length);
+ case "fishTrade":case "goldTrade":return E.mode==="traders"&&x.length===1&&int(x[0],5);
+ case "trade":return x.length===2&&x.every(v=>int(v,E.R.length));
  case "playDev":return x.length===3&&["knight","plenty","monopoly","roads"].includes(x[0])&&int(x[1],5)&&int(x[2],5);
- case "offer":return x.length===5&&int(x[0],E.N)&&int(x[1],5)&&int(x[2],5)&&x[3]>=1&&x[3]<=3&&Number.isInteger(x[3])&&Number.isInteger(x[4])&&x[4]>=1&&x[4]<=3;
+ case "offer":return x.length===5&&int(x[0],E.N)&&int(x[1],E.R.length)&&int(x[2],E.R.length)&&x[3]>=1&&x[3]<=3&&Number.isInteger(x[3])&&Number.isInteger(x[4])&&x[4]>=1&&x[4]<=3;
  default:return false}}
  function action(r,c,m){if(m.rev!==r.rev)return error(c,"La partida ha canviat. Torna-ho a provar.");if(now()<r.nextAt)return error(c,"Espera que acabi la tirada.");if(r.offer)return error(c,"Hi ha una oferta pendent.");if(r.g.winner!==null||r.g.turn!==c.seat)return error(c,"No és el teu torn.");let a=m.action;if(!argsOk(a,r.E))return error(c,"Acció invàlida.");let wasRoll=["roll","openingRoll"].includes(r.g.phase);
   if(a.name==="offer"){let [q,f,t,n,k]=a.args,p=c.seat;if(q===p||f===t||r.g.pairedPrimary!=null||r.g.phase!=="action"||r.g.players[p].res[f]<n)return error(c,"Oferta no disponible.");if(r.seats[q]?.client){r.offer={from:p,to:q,give:f,take:t,n,m:k,until:now()+30000};r.rev++;broadcast(r);return}if(r.seats[q])return error(c,"El rival està desconnectat.")}
