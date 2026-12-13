@@ -50,7 +50,7 @@ const server=http.createServer((req,res)=>{
  if(pathname==="/health"){res.writeHead(200,{"content-type":"application/json","cache-control":"no-store"});return res.end(req.method==="HEAD"?undefined:JSON.stringify({ok:true,service:"corona-cega",protocol:1}))}
  if(pathname==="/online-config.js"){res.writeHead(200,{"content-type":"application/javascript; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"});return res.end(req.method==="HEAD"?undefined:'window.CORONA_ONLINE_SAME_ORIGIN=true;')}
  if(!Object.prototype.hasOwnProperty.call(assets,pathname)){res.writeHead(404);return res.end("Not found")}
- let file=path.join(__dirname,"..",assets[pathname]);fs.readFile(file,(error,data)=>{if(error){res.writeHead(500);return res.end("Unavailable")}res.writeHead(200,{"content-type":file.endsWith(".js")?"application/javascript; charset=utf-8":"text/html; charset=utf-8","cache-control":"no-cache","x-content-type-options":"nosniff","referrer-policy":"no-referrer"});res.end(req.method==="HEAD"?undefined:data)});
+ let file=path.join(__dirname,"..",assets[pathname]);fs.readFile(file,(error,data)=>{if(error){res.writeHead(500);return res.end("Unavailable")}res.writeHead(200,{"content-type":file.endsWith(".js")?"application/javascript; charset=utf-8":file.endsWith(".svg")?"image/svg+xml":"text/html; charset=utf-8","cache-control":"no-cache","x-content-type-options":"nosniff","referrer-policy":"no-referrer"});res.end(req.method==="HEAD"?undefined:data)});
 });
 const wss=new WebSocketServer({server,path:"/ws",maxPayload:32768});
 const ratingFile=process.env.CC_RATING_FILE||path.join(__dirname,"data","ratings.json");
