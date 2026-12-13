@@ -5,6 +5,7 @@ const path=require("node:path");
 const {WebSocketServer}=require("ws");
 const E=require("../engine.js")();
 const rankedStore=require("./ranked.js");
+const catanService=require("./catan.js");
 function service(E,random,ranked,identify=x=>x,now=()=>Date.now()){
  const clockMinutes=v=>[0,3,5,10,15,20].includes(Number(v))?Number(v):0;
  const rooms=new Map(),queue=[],sessions=new Map();let sequence=0;
@@ -41,7 +42,7 @@ function service(E,random,ranked,identify=x=>x,now=()=>Date.now()){
  return {receive,disconnect,tick:()=>{for(let r of rooms.values())expire(r)}}
 }
 const ratlla=require("./ratlla.js");
-const assets={"/":"index.html","/index.html":"index.html","/engine.js":"engine.js","/extras.js":"extras.js","/catan.html":"catan.html"};
+const assets={"/":"index.html","/index.html":"index.html","/engine.js":"engine.js","/extras.js":"extras.js","/catan.html":"catan.html","/catan-engine.js":"catan-engine.js"};
 const server=http.createServer((req,res)=>{
  let pathname;try{pathname=new URL(req.url,"http://localhost").pathname}catch{res.writeHead(400);return res.end()}
  if(ratlla.handle(req,res,pathname))return;
@@ -55,9 +56,10 @@ const wss=new WebSocketServer({server,path:"/ws",maxPayload:32768});
 const ratingFile=process.env.CC_RATING_FILE||path.join(__dirname,"data","ratings.json");
 const rankDb=rankedStore(()=>{try{return JSON.parse(fs.readFileSync(ratingFile,"utf8"))}catch(e){if(e.code==="ENOENT")return null;throw e}},next=>{fs.mkdirSync(path.dirname(ratingFile),{recursive:true});let tmp=ratingFile+".tmp";fs.writeFileSync(tmp,JSON.stringify(next),{mode:0o600});fs.renameSync(tmp,ratingFile)});
 const game=service(E,()=>crypto.randomBytes(16).toString("hex"),rankDb,t=>crypto.createHash("sha256").update(t).digest("hex"));
-wss.on("connection",ws=>{ws.isAlive=true;ws.on("pong",()=>ws.isAlive=true);if(wss.clients.size>200){ws.close(1013,"Servidor ple");return}const client={send:m=>{if(ws.readyState===1)ws.send(JSON.stringify(m))}};let count=0,last=Date.now();
-ws.on("message",raw=>{let now=Date.now();if(now-last>1000){count=0;last=now}if(++count>20){ws.close(1008,"Massa peticions");return}try{game.receive(client,JSON.parse(raw.toString()))}catch{client.send({kind:"error",msg:"Petició invàlida."})}});
-ws.on("close",()=>game.disconnect(client));ws.on("error",()=>game.disconnect(client));});
-const clockTicker=setInterval(()=>game.tick(),200);clockTicker.unref();wss.on("close",()=>clearInterval(clockTicker));
+const catan=catanService(undefined,()=>crypto.randomBytes(16).toString("hex"));
+wss.on("connection",ws=>{ws.isAlive=true;ws.on("pong",()=>ws.isAlive=true);if(wss.clients.size>200){ws.close(1013,"Servidor ple");return}const client={send:m=>{if(ws.readyState===1)ws.send(JSON.stringify(m))}};let count=0,last=Date.now(),protocol=null;
+ws.on("message",raw=>{let now=Date.now();if(now-last>1000){count=0;last=now}if(++count>20){ws.close(1008,"Massa peticions");return}try{let m=JSON.parse(raw.toString());let next=typeof m?.kind==="string"&&m.kind.startsWith("catan_")?"catan":"corona";if(protocol&&protocol!==next){ws.close(1008,"Protocol invàlid");return}protocol=next;(protocol==="catan"?catan:game).receive(client,m)}catch{client.send({kind:protocol==="catan"?"catan_error":"error",msg:"Petició invàlida."})}});
+ws.on("close",()=>{(protocol==="catan"?catan:game).disconnect(client)});ws.on("error",()=>{(protocol==="catan"?catan:game).disconnect(client)});});
+const clockTicker=setInterval(()=>{game.tick();catan.tick()},200);clockTicker.unref();wss.on("close",()=>clearInterval(clockTicker));
 const heartbeat=setInterval(()=>{for(const socket of wss.clients){if(!socket.isAlive){socket.terminate();continue}socket.isAlive=false;socket.ping()}},30000);heartbeat.unref();wss.on("close",()=>clearInterval(heartbeat));
 server.listen(Number(process.env.PORT)||8080,"0.0.0.0",()=>console.log("Corona Cega online en marxa"));
