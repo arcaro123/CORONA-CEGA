@@ -29,7 +29,7 @@ module.exports=function islandService(I,random,now=()=>Date.now()){
   if(m.kind==='island_leave'){
    const old=c.island;if(!old)return send(c,{kind:'left'});
    const {r,i}=old;c.island=null;r.seats[i].client=null;r.seats[i].ready=false;r.last=now();
-   if(!r.state){r.seats.splice(i,1);if(!r.seats.length)rooms.delete(r.code);else{r.seats.forEach((p,j)=>{if(p.client)p.client.island={r,i:j}});broadcast(r)}}
+   if(!r.state){r.seats.splice(i,1);r.chat=[];if(!r.seats.length)rooms.delete(r.code);else{r.seats.forEach((p,j)=>{if(p.client)p.client.island={r,i:j}});broadcast(r)}}
    else{if(r.state.status==='playing'){r.state.status='lost';r.state.reason='Un jugador ha abandonat l’expedició.';r.state.eventSeq++;r.state.log.unshift(r.state.reason);r.version++}r.seats[i].token=random();broadcast(r)}
    return send(c,{kind:'left'})
   }
