@@ -6,6 +6,7 @@ const {WebSocketServer}=require("ws");
 const E=require("../engine.js")();
 const rankedStore=require("./ranked.js");
 const catanService=require("./catan.js");
+const island=require("./island.js")(require("./island_engine.js"),()=>crypto.randomBytes(16).toString("hex"));
 function service(E,random,ranked,identify=x=>x,now=()=>Date.now()){
  const clockMinutes=v=>[0,3,5,10,15,20].includes(Number(v))?Number(v):0;
  const rooms=new Map(),queue=[],sessions=new Map();let sequence=0;
@@ -58,8 +59,8 @@ const rankDb=rankedStore(()=>{try{return JSON.parse(fs.readFileSync(ratingFile,"
 const game=service(E,()=>crypto.randomBytes(16).toString("hex"),rankDb,t=>crypto.createHash("sha256").update(t).digest("hex"));
 const catan=catanService(undefined,()=>crypto.randomBytes(16).toString("hex"));
 wss.on("connection",ws=>{ws.isAlive=true;ws.on("pong",()=>ws.isAlive=true);if(wss.clients.size>200){ws.close(1013,"Servidor ple");return}const client={send:m=>{if(ws.readyState===1)ws.send(JSON.stringify(m))}};let count=0,last=Date.now(),protocol=null;
-ws.on("message",raw=>{let now=Date.now();if(now-last>1000){count=0;last=now}if(++count>20){ws.close(1008,"Massa peticions");return}try{let m=JSON.parse(raw.toString());let next=typeof m?.kind==="string"&&m.kind.startsWith("catan_")?"catan":"corona";if(protocol&&protocol!==next){ws.close(1008,"Protocol invàlid");return}protocol=next;(protocol==="catan"?catan:game).receive(client,m)}catch{client.send({kind:protocol==="catan"?"catan_error":"error",msg:"Petició invàlida."})}});
-ws.on("close",()=>{(protocol==="catan"?catan:game).disconnect(client)});ws.on("error",()=>{(protocol==="catan"?catan:game).disconnect(client)});});
-const clockTicker=setInterval(()=>{game.tick();catan.tick()},200);clockTicker.unref();wss.on("close",()=>clearInterval(clockTicker));
+ws.on("message",raw=>{let now=Date.now();if(now-last>1000){count=0;last=now}if(++count>20){ws.close(1008,"Massa peticions");return}try{let m=JSON.parse(raw.toString());let next=typeof m?.kind==="string"&&m.kind.startsWith("island_")?"island":typeof m?.kind==="string"&&m.kind.startsWith("catan_")?"catan":"corona";if(protocol&&protocol!==next){ws.close(1008,"Protocol invàlid");return}protocol=next;(protocol==="island"?island:protocol==="catan"?catan:game).receive(client,m)}catch{client.send({kind:protocol==="island"?"island_error":protocol==="catan"?"catan_error":"error",msg:"Petició invàlida."})}});
+ws.on("close",()=>{(protocol==="island"?island:protocol==="catan"?catan:game).disconnect(client)});ws.on("error",()=>{(protocol==="island"?island:protocol==="catan"?catan:game).disconnect(client)});});
+const clockTicker=setInterval(()=>{game.tick();catan.tick();island.tick()},200);clockTicker.unref();wss.on("close",()=>clearInterval(clockTicker));
 const heartbeat=setInterval(()=>{for(const socket of wss.clients){if(!socket.isAlive){socket.terminate();continue}socket.isAlive=false;socket.ping()}},30000);heartbeat.unref();wss.on("close",()=>clearInterval(heartbeat));
 server.listen(Number(process.env.PORT)||8080,"0.0.0.0",()=>console.log("Corona Cega online en marxa"));
