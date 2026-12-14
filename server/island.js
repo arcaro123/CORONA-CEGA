@@ -2,38 +2,47 @@
 module.exports=function islandService(I,random,now=()=>Date.now()){
  const rooms=new Map(), lifetime=6*60*60*1000;
  const send=(c,data)=>c.send({...data,kind:'island_'+data.kind});
- const error=(c,msg)=>send(c,{kind:'error',msg});
- function clean(){for(const [code,r] of rooms)if(now()-r.last>lifetime||(!r.state&&r.seats.every(p=>!p.client)&&now()-r.last>600000)){rooms.delete(code);for(const p of r.seats)if(p.client){p.client.island=null;error(p.client,'La sala ha caducat.')}}}
- function detach(c){if(!c.island)return;const {r,i}=c.island;if(r.seats[i]?.client===c){r.seats[i].client=null;r.last=now();c.island=null;broadcast(r)}else c.island=null}
- function view(r,i){let state=null;if(r.state){const {deck,flood,floodDiscard,discard,rng,...visible}=r.state;state=visible}return {kind:'state',code:r.code,seat:i,count:r.count,difficulty:r.difficulty,host:i===0,version:r.version,seats:r.seats.map(p=>({role:p.role,online:!!p.client})),state,chat:r.chat}}
+ const error=(c,msg,code='invalid')=>send(c,{kind:'error',msg,code});
+ function clean(){for(const [code,r] of rooms)if(now()-r.last>lifetime||(!r.state&&r.seats.every(p=>!p.client)&&now()-r.last>600000)){rooms.delete(code);for(const p of r.seats)if(p.client){p.client.island=null;error(p.client,'La sala ha caducat.','expired')}}}
+ function detach(c){if(!c.island)return;const {r,i}=c.island;if(r.seats[i]?.client===c){r.seats[i].client=null;r.seats[i].ready=false;r.last=now();c.island=null;broadcast(r)}else c.island=null}
+ function view(r,i){let state=null;if(r.state){const {deck,flood,floodDiscard,discard,rng,...visible}=r.state;state=visible}return {kind:'state',code:r.code,seat:i,count:r.count,difficulty:r.difficulty,host:i===0,version:r.version,match:r.match,paused:!!r.state&&r.state.status==='playing'&&r.seats.some(p=>!p.client),seats:r.seats.map(p=>({role:p.role,online:!!p.client,ready:!!p.ready})),state,chat:r.chat}}
  function broadcast(r){r.seats.forEach((p,i)=>{if(p.client)send(p.client,view(r,i))})}
- function attach(c,r,i){detach(c);const p=r.seats[i];if(p.client&&p.client!==c){p.client.island=null;error(p.client,'Sessió oberta en un altre dispositiu.')}p.client=c;c.island={r,i};r.last=now();send(c,{kind:'joined',code:r.code,seat:i,token:p.token});broadcast(r)}
+ function attach(c,r,i){if(c.island?.r!==r||c.island.i!==i)detach(c);const p=r.seats[i];if(p.client&&p.client!==c){p.client.island=null;error(p.client,'Sessió oberta en un altre dispositiu.','replaced')}p.client=c;c.island={r,i};r.last=now();send(c,{kind:'joined',code:r.code,seat:i,token:p.token});broadcast(r)}
  function receive(c,m){
   clean();if(!m||typeof m.kind!=='string')return error(c,'Petició invàlida.');
+  if(m.kind==='island_ping')return send(c,{kind:'pong'});
+  if(c.island&&['island_create','island_join'].includes(m.kind))return error(c,'Surt de la sala actual primer.');
   if(m.kind==='island_create'){
    if(rooms.size>=100)return error(c,'Servidor ple.');
    if(![2,3,4].includes(m.count)||![0,1,2,3].includes(m.difficulty))return error(c,'Configuració invàlida.');
    let code;do{code=random().slice(0,8).toUpperCase()}while(rooms.has(code));
-   const r={code,count:m.count,difficulty:m.difficulty,seats:[{role:null,token:random(),client:null}],state:null,chat:[],last:now(),version:0};
+   const r={code,count:m.count,difficulty:m.difficulty,seats:[{role:null,token:random(),client:null,ready:false}],state:null,chat:[],last:now(),version:0,match:0};
    rooms.set(code,r);return attach(c,r,0);
   }
   if(m.kind==='island_join'||m.kind==='island_resume'){
-   const r=rooms.get(typeof m.code==='string'?m.code.trim().toUpperCase():'');if(!r)return error(c,'Sala no trobada o caducada.');
-   if(m.kind==='island_resume'){const i=r.seats.findIndex(p=>p.token===m.token);if(i<0)return error(c,'Sessió no vàlida.');return attach(c,r,i)}
+   const r=rooms.get(typeof m.code==='string'?m.code.trim().toUpperCase():'');if(!r)return error(c,'Sala no trobada o caducada.','expired');
+   if(m.kind==='island_resume'){const i=r.seats.findIndex(p=>p.token===m.token);if(i<0)return error(c,'Sessió no vàlida.','expired');return attach(c,r,i)}
    if(r.state||r.seats.length>=r.count)return error(c,'Sala plena o partida iniciada.');
    if(c.island?.r===r)return error(c,'Ja ets a aquesta sala.');
-   r.seats.push({role:null,token:random(),client:null});return attach(c,r,r.seats.length-1)
+   r.seats.push({role:null,token:random(),client:null,ready:false});return attach(c,r,r.seats.length-1)
   }
-  if(m.kind==='island_leave'){const old=c.island;detach(c);if(old&&!old.r.state&&old.i===old.r.seats.length-1&&old.i!==0){old.r.seats.pop();broadcast(old.r)}return send(c,{kind:'left'})}
+  if(m.kind==='island_leave'){
+   const old=c.island;if(!old)return send(c,{kind:'left'});
+   const {r,i}=old;c.island=null;r.seats[i].client=null;r.seats[i].ready=false;r.last=now();
+   if(!r.state){r.seats.splice(i,1);if(!r.seats.length)rooms.delete(r.code);else{r.seats.forEach((p,j)=>{if(p.client)p.client.island={r,i:j}});broadcast(r)}}
+   else{if(r.state.status==='playing'){r.state.status='lost';r.state.reason='Un jugador ha abandonat l’expedició.';r.state.eventSeq++;r.state.log.unshift(r.state.reason);r.version++}r.seats[i].token=random();broadcast(r)}
+   return send(c,{kind:'left'})
+  }
   if(!c.island)return error(c,'Entra en una sala primer.');
   const {r,i}=c.island;if(r.seats[i]?.client!==c)return error(c,'Sessió no vàlida.');r.last=now();
   if(m.kind==='island_role'){
    if(r.state||!Number.isInteger(m.role)||m.role<0||m.role>=I.roles.length||r.seats.some((p,j)=>j!==i&&p.role===m.role))return error(c,'Aquest explorador no està disponible.');
-   r.seats[i].role=m.role;return broadcast(r)
+   r.seats[i].role=m.role;r.seats[i].ready=false;return broadcast(r)
   }
-  if(m.kind==='island_start'){
-   if(i!==0||r.state||r.seats.length!==r.count||r.seats.some(p=>!p.client||p.role===null))return error(c,'Cal que tots els jugadors estiguin connectats i triïn explorador.');
-   r.state=I.create(r.count,r.difficulty,Math.random,r.seats.map(p=>p.role));r.version++;return broadcast(r)
+  if(m.kind==='island_ready'){if(r.state?.status==='playing'||r.seats[i].role===null)return error(c,'Tria explorador abans de preparar-te.');r.seats[i].ready=m.ready===true;return broadcast(r)}
+  if(m.kind==='island_start'||m.kind==='island_rematch'){
+   if(i!==0||(m.kind==='island_start'?!!r.state:!r.state||r.state.status==='playing')||r.seats.length!==r.count||r.seats.some(p=>!p.client||p.role===null||!p.ready))return error(c,'Tots els jugadors han d’estar connectats, amb explorador i preparats.');
+   r.state=I.create(r.count,r.difficulty,Math.random,r.seats.map(p=>p.role));r.seats.forEach(p=>p.ready=false);r.match++;r.version++;return broadcast(r)
   }
   if(m.kind==='island_chat'){
    const msg=typeof m.text==='string'?m.text.trim().slice(0,200):'';if(!msg)return;
@@ -41,7 +50,7 @@ module.exports=function islandService(I,random,now=()=>Date.now()){
    r.seats[i].lastChat=now();r.chat.push({i,text:msg});r.chat=r.chat.slice(-60);return broadcast(r)
   }
   if(m.kind!=='island_action'||!r.state)return error(c,'Acció invàlida.');
-  const s=r.state;if(m.version!==r.version)return error(c,'El tauler ha canviat. Torna a provar l’acció.');
+  const s=r.state;if(r.seats.some(p=>!p.client))return error(c,'Partida en pausa: falta un company.','paused');if(m.version!==r.version)return error(c,'El tauler ha canviat. Torna a provar l’acció.');
   if(s.status!=='playing')return error(c,'Partida finalitzada.');
   let ok=false;const kind=m.action;
   if(kind==='rescue'&&s.rescue[0]===i&&Number.isInteger(m.id))ok=I.rescue(s,i,m.id);
