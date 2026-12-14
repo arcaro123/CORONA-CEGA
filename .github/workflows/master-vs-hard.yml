@@ -1,4 +1,4 @@
-name: CORONA CEGA - 100 partides IA
+name: Kronos - 100 partides IA
 on:
   workflow_dispatch:
   push:
