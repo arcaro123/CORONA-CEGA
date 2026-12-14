@@ -63,4 +63,4 @@ ws.on("message",raw=>{let now=Date.now();if(now-last>1000){count=0;last=now}if(+
 ws.on("close",()=>{(protocol==="island"?island:protocol==="catan"?catan:game).disconnect(client)});ws.on("error",()=>{(protocol==="island"?island:protocol==="catan"?catan:game).disconnect(client)});});
 const clockTicker=setInterval(()=>{game.tick();catan.tick();island.tick()},200);clockTicker.unref();wss.on("close",()=>clearInterval(clockTicker));
 const heartbeat=setInterval(()=>{for(const socket of wss.clients){if(!socket.isAlive){socket.terminate();continue}socket.isAlive=false;socket.ping()}},30000);heartbeat.unref();wss.on("close",()=>clearInterval(heartbeat));
-server.listen(Number(process.env.PORT)||8080,"0.0.0.0",()=>console.log("Corona Cega online en marxa"));
+server.listen(Number(process.env.PORT)||8080,"0.0.0.0",()=>console.log("Kronos online en marxa"));
