@@ -1,4 +1,4 @@
-// Independent casual RATLLA rooms; no access to Corona Cega accounts or ratings.
+// Independent casual RATLLA rooms; no access to Kronos accounts or ratings.
 const crypto=require("node:crypto");
 const kinds=new Set(["morris","c4","chess","go","shogi","stratego"]);
 const rooms=new Map(),TTL=2*60*60*1000;
