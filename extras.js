@@ -30,7 +30,7 @@ function extras(E){
  {title:"Descobreix una identitat",text:"Toca l'Espia i després la fitxa granat amb la marca blava.",tip:"Inspecciona en línia recta fins a la primera fitxa rival, sense travessar murs ni altres fitxes. Consumeix un torn.",t:3,i:40,j:42,enemy:1,kind:"inspect",success:"Has descobert un Hereu! Recorda quina fitxa era: tornarà a quedar oculta."},
  {title:"Corona un Hereu",text:"Toca l'Hereu i prem «Coronar».",tip:"Només es pot coronar un Hereu a la zona neutral i fora de la fila central. La identitat del Rei és secreta.",t:1,i:40,kind:"crown",success:"Ja tens un Rei! Porta'l fins a una de les dues portes."},
  {title:"Renuncia al tron",text:"Toca l'Hereu i prem «Convertir en Cavaller».",tip:"Pots transformar fins a dos Hereus en categories de fitxes pròpies capturades. Conserva almenys un Hereu si encara no tens Rei.",t:1,i:40,kind:"convert",convert:2,success:"L'Hereu ara és un Cavaller. La transformació es manté en secret."},
- {title:"Escapa amb el Rei",text:"Toca el Rei blau i després la porta daurada marcada.",tip:"Quan el teu Rei arriba a una porta, guanyes la partida.",t:0,i:55,j:54,kind:"move",success:"Victòria! Ja coneixes les mecàniques essencials de Corona Cega."}
+ {title:"Escapa amb el Rei",text:"Toca el Rei blau i després la porta daurada marcada.",tip:"Quan el teu Rei arriba a una porta, guanyes la partida.",t:0,i:55,j:54,kind:"move",success:"Victòria! Ja coneixes les mecàniques essencials de Kronos."}
  ];
  let lessonDone=false,deploy=[],deployTarget=-1;
  function tutorial(){lesson=0;loadLesson();$("tutorialDialog").showModal()}
