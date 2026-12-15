@@ -282,7 +282,7 @@ body{background:#52746f}
  <button id="rulesBottomClose" class="primary">Entesos</button>
  </div>
  </dialog>
-<script src="online-config.js"></script><script src="engine.js?v=34"></script><script src="extras.js?v=32.1"></script><script>(function ui(E){
+<script src="online-config.js"></script><script src="engine.js?v=35"></script><script src="extras.js?v=32.1"></script><script>(function ui(E){
  const $=id=>document.getElementById(id),extra=extras(E);
  let g,mode="bot",level="normal",phase="setup",s=0,placements=[],pick=1,selected=-1,covered=false,timer=null,notice="",startSide=0,pendingReveal=null,revealOpen=false,lastAction=null,animatedRound=-1,ws=null,onlineBusy=false,onlineCode="",onlineRating=null,queued=false,onlineProfile=null,onlineAuthenticated=false,onlineGuest=false,ratingResult=null,rankedMatch=false,inspectMode=false,lastTrace=null,crownTimer=null,pendingCrown=null,pendingRenunciation=null;
  let matchMinutes=0,clockLeft=[0,0],clockActive=null,clockStamp=0,rematchRequested=false,rematchOpponent=false;
@@ -399,7 +399,7 @@ body{background:#52746f}
    const finish=a=>{if(active()){if(a&&E.actions(g).some(b=>b.kind===a.kind&&b.i===a.i&&b.j===a.j&&b.t===a.t))execute(a);else{let fallback=E.choose(g,1,"normal");if(fallback)execute(fallback);else render()}}};
    if(!active())return;
    if(level!=="master"){finish(E.choose(g,1,level));return}
-   try{const source='importScripts('+JSON.stringify(new URL("engine.js?v=34",location.href).href)+');const E=engine();onmessage=e=>postMessage(E.choose(e.data,1,"master"));';const url=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));try{masterWorker=new Worker(url)}finally{URL.revokeObjectURL(url)}
+   try{const source='importScripts('+JSON.stringify(new URL("engine.js?v=35",location.href).href)+');const E=engine();onmessage=e=>postMessage(E.choose(e.data,1,"master"));';const url=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));try{masterWorker=new Worker(url)}finally{URL.revokeObjectURL(url)}
     const worker=masterWorker;worker.onmessage=e=>{if(masterWorker!==worker)return;clearMaster();finish(e.data)};worker.onerror=()=>{if(masterWorker!==worker)return;clearMaster();if(active())finish(E.choose(g,1,"hard"))};worker.postMessage(E.view(g,1))
    }catch{clearMaster();finish(E.choose(g,1,"hard"))}
   },420)
