@@ -238,11 +238,14 @@ function strategic(){
   return -1.6+.45*Math.log2(n)+(royal&&near?2.5:0);
  }
  function publicGateRisk(v,s){
-  if(!v.crowned[1-s])return 0;
+  const crowned=v.crowned[1-s];
   let candidates=[];
   for(let i=0;i<v.board.length;i++){
-   let p=v.board[i];if(!p||p.s===s||!(p.t===0||p.t===null&&p.possible.includes(0)))continue;
-   candidates.push({i,w:p.t===0?100:behaviorWeight(v,p,i,0)/Math.max(1,p.possible.length)});
+   let p=v.board[i];if(!p||p.s===s)continue;
+   let t=crowned?0:1;
+   if(!(p.t===t||p.t===null&&p.possible.includes(t)))continue;
+   if(!crowned&&(home(i,p.s)||distance[i]>7))continue;
+   candidates.push({i,w:p.t===t?(crowned?100:2):behaviorWeight(v,p,i,t)/Math.max(1,p.possible.length)});
   }
   let sum=candidates.reduce((n,p)=>n+p.w,0)||1,risk=0;
   for(let {i,w} of candidates)for(let j=0;j<2;j++){
@@ -260,7 +263,7 @@ function strategic(){
    let urgency=Math.max(0,8-d);
    risk+=w/sum*urgency*(5+4*Math.max(0,Math.min(7,nearest)-d)+Math.min(8,nearest)*1.8)/(1+guards*.8);
   }
-  return risk;
+  return risk*(crowned?1:.45);
  }
 
  function wastedAction(v,a,s){let q=v.board[a.j],p=v.board[a.i];if(!q||q.s===s||q.t===null||q.t===undefined)return 0;if(a.kind==="inspect")return 2;if(a.kind==="move"&&!matrix[p.t][q.t])return 4;return 0}
@@ -334,11 +337,13 @@ function strategic(){
     if(t===5)score+=(2-d)*1.2;
    }
    score+=parity.size*3;
+   // Cover both exits with separate, mobile pieces even on beginner difficulty.
+   for(let j=0;j<2;j++){let nearest=30,attacker=30;for(let {t,i} of placements){if(!matrix[0][t])nearest=Math.min(nearest,paths[t][j][i]);if(matrix[t][0])attacker=Math.min(attacker,paths[t][j][i]);}score+=Math.max(0,8-nearest)*2.8+Math.max(0,8-attacker)*1.6;}
    for(let a=0;a<heirs.length;a++)for(let b=a+1;b<heirs.length;b++)score+=Math.min(4,dist(heirs[a].i,heirs[b].i))*.4;
    score+=Math.max(0,8-Math.min(...heirs.map(p=>kingRoute(p.i))))*.6;
    return {placements,score};
   }
-  if(level==="easy")return create().placements;
+  if(level==="easy"){const options=Array.from({length:4},create).sort((a,b)=>b.score-a.score);return options[Math.floor(Math.random()*2)].placements;}
   if(level==="normal"){const options=Array.from({length:6},create).sort((a,b)=>b.score-a.score);return options[Math.floor(Math.random()*3)].placements;}
   const candidates=Array.from({length:level==="master"?36:14},create).sort((a,b)=>b.score-a.score);
   // Sample among several strong alternatives rather than always selecting the same template.
