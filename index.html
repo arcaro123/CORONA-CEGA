@@ -309,7 +309,7 @@ body{background:#52746f}
  </div>
  </dialog>
 <dialog id="soundSettings" aria-labelledby="soundTitle"><div class="eyebrow">Ambientació de Kronos</div><h2 id="soundTitle">Configuració de so</h2><label class="sound-row">Música ambiental <input id="musicEnabled" type="checkbox"></label><label class="sound-row">Volum de música <input id="musicVolume" type="range" min="0" max="100" value="35"></label><label class="sound-row">Efectes sonors <input id="effectsEnabled" type="checkbox"></label><label class="sound-row">Volum dels efectes <input id="effectsVolume" type="range" min="0" max="100" value="65"></label><p class="muted"><span id="musicNow" aria-live="polite">Música preparada</span><br>Menú i preparació: <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400023" target="_blank" rel="noopener">Suonatore di Liuto</a>.<br>Partides: <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400020" target="_blank" rel="noopener">Teller of the Tales</a>.<br>Música de Kevin MacLeod (Incompetech), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (còpies d'arxiu: <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>). Reproducció en bucle i transicions de volum; gravacions sense modificar. El so s'activa amb una interacció.</p><button class="primary" id="soundClose">Entesos</button></dialog>
-<script src="online-config.js"></script><script src="engine.js?v=37"></script><script src="extras.js?v=32.1"></script><script>(function ui(E){
+<script src="kronos-music.js?v=1"></script><script src="online-config.js"></script><script src="engine.js?v=37"></script><script src="extras.js?v=32.1"></script><script>(function ui(E){
  const $=id=>document.getElementById(id),extra=extras(E);
  let g,mode="bot",level="normal",phase="setup",s=0,placements=[],pick=1,selected=-1,covered=false,timer=null,notice="",startSide=0,pendingReveal=null,revealOpen=false,lastAction=null,animatedRound=-1,ws=null,onlineBusy=false,onlineCode="",onlineRating=null,queued=false,onlineProfile=null,onlineAuthenticated=false,onlineGuest=false,ratingResult=null,rankedMatch=false,inspectMode=false,lastTrace=null,crownTimer=null,pendingCrown=null,pendingRenunciation=null;
  let matchMinutes=0,clockLeft=[0,0],clockActive=null,clockStamp=0,rematchRequested=false,rematchOpponent=false;
@@ -363,53 +363,8 @@ body{background:#52746f}
  const savedPersonality=loadLocal("kronos.bot.profile","random");$("botProfile").value=personalities[savedPersonality]?savedPersonality:"random";$("botProfile").onchange=updateProfile;updateProfile();
  // Original modal melody and short event cues, synthesized locally with Web Audio.
  const soundPrefs={music:true,effects:true,musicVolume:35,effectsVolume:65,...loadLocal("kronos.audio.v1",{})};
- let audioContext=null,effectGain=null,musicUnlocked=false,musicTimer=null,musicTarget=-1,musicEpoch=0;
- // CC BY recordings by Kevin MacLeod. Wikimedia's archived copies are a fallback.
- const musicTracks=[
-  {title:"Suonatore di Liuto",urls:["https://incompetech.com/music/royalty-free/mp3-royaltyfree/Suonatore%20di%20Liuto.mp3","https://upload.wikimedia.org/wikipedia/commons/5/56/Suonatore_di_Liuto_%28ISRC_USUAN1400023%29.mp3"]},
-  {title:"Teller of the Tales",urls:["https://incompetech.com/music/royalty-free/mp3-royaltyfree/Teller%20of%20the%20Tales.mp3","https://upload.wikimedia.org/wikipedia/commons/1/14/Teller_of_the_Tales_%28ISRC_USUAN1400020%29.mp3"]}
- ];
- function desiredTrack(){return phase==="play"?1:0}
- function musicLevel(){return Math.max(0,Math.min(1,Number(soundPrefs.musicVolume)/100||0))}
- function initMusic(){
-  if(musicTracks[0].audio)return;
-  musicTracks.forEach((track,i)=>{
-   const audio=track.audio=new Audio();track.source=0;audio.preload="none";audio.loop=true;audio.volume=0;
-   audio.src=track.urls[0];
-   audio.addEventListener("error",()=>{if(track.source+1<track.urls.length){audio.src=track.urls[++track.source];if(musicTarget===i&&musicUnlocked&&soundPrefs.music&&!document.hidden)startTrack(i,musicEpoch)}else if(musicTarget===i){$("musicNow").textContent="No s’ha pogut carregar la música. Torna a activar-la per reintentar."}});
-  });
- }
- function stopMusic(){
-  musicEpoch++;musicTarget=-1;clearInterval(musicTimer);musicTimer=null;
-  for(const t of musicTracks)if(t.audio){t.audio.pause();t.audio.volume=0}
- }
- function startTrack(i,epoch){
-  const audio=musicTracks[i].audio;
-  return Promise.resolve(audio.play()).then(()=>{
-   if(epoch!==musicEpoch){if(musicTarget!==i)audio.pause();return}
-   if(musicTarget!==i||!soundPrefs.music||document.hidden){audio.pause();return}
-   clearInterval(musicTimer);
-   const from=musicTracks.map(t=>t.audio.volume),start=performance.now();
-   const tick=()=>{
-    if(epoch!==musicEpoch)return;
-    const k=Math.min(1,(performance.now()-start)/3000),smooth=k*k*(3-2*k);
-    musicTracks.forEach((t,j)=>{t.audio.volume=Math.max(0,Math.min(1,from[j]*(1-smooth)+(j===i?musicLevel()*smooth:0)))});
-    if(k>=1){clearInterval(musicTimer);musicTimer=null;musicTracks.forEach((t,j)=>{if(j!==i)t.audio.pause()})}
-   };
-   tick();musicTimer=setInterval(tick,40);
-   $("musicNow").textContent="Ara sona: "+musicTracks[i].title;
-  }).catch(()=>{if(epoch===musicEpoch)$("musicNow").textContent="Toca la pantalla o activa la música per reproduir-la."});
- }
- function syncMusic(force=false){
-  if(!musicUnlocked)return;
-  if(!soundPrefs.music||document.hidden){stopMusic();$("musicNow").textContent=soundPrefs.music?"Música en pausa":"Música desactivada";return}
-  initMusic();const i=desiredTrack(),audio=musicTracks[i].audio;
-  if(musicTarget===i&&!force){if(!musicTimer&&!audio.paused)audio.volume=musicLevel();return}
-  if(musicTarget===i&&force&&!audio.paused){if(!musicTimer)audio.volume=musicLevel();return}
-  if(audio.error){musicTracks[i].source=0;audio.src=musicTracks[i].urls[0]}
-  clearInterval(musicTimer);musicTimer=null;musicTarget=i;const epoch=++musicEpoch;
-  startTrack(i,epoch);
- }
+ let audioContext=null,effectGain=null;
+ function syncMusic(force=false){if(force)KronosMusic.unlock();else KronosMusic.sync()}
  function note(midi,at,length,volume,destination,type="sine"){
   if(!audioContext||!destination)return;
   const o=audioContext.createOscillator(),gain=audioContext.createGain(),filter=audioContext.createBiquadFilter();filter.type="lowpass";filter.frequency.value=type==="triangle"?1800:950;
@@ -420,7 +375,6 @@ body{background:#52746f}
   syncMusic();
  }
  function enableAudio(){
-  musicUnlocked=true;
   try{if(!audioContext){const C=window.AudioContext||window.webkitAudioContext;if(C){audioContext=new C();effectGain=audioContext.createGain();effectGain.gain.value=0;effectGain.connect(audioContext.destination)}}if(audioContext?.state==="suspended")audioContext.resume().catch(()=>{})}catch{}
   try{syncMusic(true);refreshAudio()}catch{}
  }
@@ -434,9 +388,11 @@ body{background:#52746f}
   $("musicEnabled").checked=!!soundPrefs.music;$("effectsEnabled").checked=!!soundPrefs.effects;$("musicVolume").value=soundPrefs.musicVolume;$("effectsVolume").value=soundPrefs.effectsVolume;
   for(let id of ["musicEnabled","effectsEnabled","musicVolume","effectsVolume"]){$(id).oninput=()=>{soundPrefs.music=$("musicEnabled").checked;soundPrefs.effects=$("effectsEnabled").checked;soundPrefs.musicVolume=Number($("musicVolume").value);soundPrefs.effectsVolume=Number($("effectsVolume").value);storeLocal("kronos.audio.v1",soundPrefs);enableAudio();refreshAudio();if(id==="effectsEnabled"&&soundPrefs.effects)cue("inspect")}}
   $("soundBtn").onclick=()=>{enableAudio();$("soundSettings").showModal()};$("soundClose").onclick=()=>$("soundSettings").close();
-  document.addEventListener("pointerdown",()=>{if(!musicUnlocked||musicTarget>=0&&musicTracks[musicTarget].audio?.paused)enableAudio()});document.addEventListener("keydown",()=>{if(!musicUnlocked||musicTarget>=0&&musicTracks[musicTarget].audio?.paused)enableAudio()});document.addEventListener("visibilitychange",refreshAudio);
+  document.addEventListener("pointerdown",()=>{if(!audioContext||audioContext.state==="suspended")enableAudio()});document.addEventListener("keydown",()=>{if(!audioContext||audioContext.state==="suspended")enableAudio()});document.addEventListener("visibilitychange",refreshAudio);
  }
  audioControls();
+ KronosMusic.configure({game:"kronos",scene:()=>phase==="play"?"play":phase==="home"?"menu":"setup",status:text=>$("musicNow").textContent=text,returned:()=>{Object.assign(soundPrefs,loadLocal("kronos.audio.v1",{}));$("musicEnabled").checked=!!soundPrefs.music;$("effectsEnabled").checked=!!soundPrefs.effects;$("musicVolume").value=soundPrefs.musicVolume;$("effectsVolume").value=soundPrefs.effectsVolume;refreshAudio()}});
+
  function validFormation(arr,side){try{if(!Array.isArray(arr))return false;E.setup(E.fresh(),side,arr);return true}catch{return false}}
  function normalFormation(arr,side){return arr.map(p=>({t:p.t,i:side===1?E.W*E.H-1-p.i:p.i}))}
  formations=formations.filter(f=>f&&typeof f.name==="string"&&validFormation(f.positions,0)).slice(0,20);
