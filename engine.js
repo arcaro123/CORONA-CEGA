@@ -239,18 +239,30 @@ function strategic(){
  }
  function publicGateRisk(v,s){
   if(!v.crowned[1-s])return 0;
-  let risk=0;
+  let candidates=[];
   for(let i=0;i<v.board.length;i++){
    let p=v.board[i];if(!p||p.s===s||!(p.t===0||p.t===null&&p.possible.includes(0)))continue;
-   for(let j=0;j<2;j++){let d=paths[0][j][i],block=v.board[entry[j]],door=v.board[doors[j]];
-    if(block&&block.s===s&&!matrix[0][block.t]||door&&door.s===s&&!matrix[0][door.t])continue;
-    let guards=v.board.reduce((n,q,k)=>n+(q&&q.s===s&&matrix[q.t][0]&&destinations(v.board,k,q.t).includes(entry[j])?1:0),0);
-    let pKing=p.t===0?1:Math.min(.85,(1+Math.max(0,p.motion?.towardGate||0)*.25)/Math.max(1,p.possible.length));
-    risk+=pKing*Math.max(0,6-d)*(guards?2:6);
+   candidates.push({i,w:p.t===0?100:behaviorWeight(v,p,i,0)/Math.max(1,p.possible.length)});
+  }
+  let sum=candidates.reduce((n,p)=>n+p.w,0)||1,risk=0;
+  for(let {i,w} of candidates)for(let j=0;j<2;j++){
+   let d=paths[0][j][i],block=v.board[entry[j]],door=v.board[doors[j]];
+   if(block&&block.s===s&&!matrix[0][block.t]||door&&door.s===s&&!matrix[0][door.t])continue;
+   let nearest=30,guards=0;
+   for(let k=0;k<v.board.length;k++){
+    let q=v.board[k];if(!q||q.s!==s)continue;
+    if(!matrix[0][q.t])nearest=Math.min(nearest,paths[q.t][j][k]);
+    if(matrix[q.t][0]){
+     if(destinations(v.board,k,q.t).includes(i))guards+=2;
+     if(destinations(v.board,k,q.t).includes(entry[j]))guards++;
+    }
    }
+   let urgency=Math.max(0,8-d);
+   risk+=w/sum*urgency*(5+4*Math.max(0,Math.min(7,nearest)-d)+Math.min(8,nearest)*1.8)/(1+guards*.8);
   }
   return risk;
  }
+
  function wastedAction(v,a,s){let q=v.board[a.j],p=v.board[a.i];if(!q||q.s===s||q.t===null||q.t===undefined)return 0;if(a.kind==="inspect")return 2;if(a.kind==="move"&&!matrix[p.t][q.t])return 4;return 0}
  function strategyRank(g,s,level="hard"){
   if(level==="master")return masterRank(g,s);
@@ -271,7 +283,7 @@ function strategic(){
   let minLoss=ranked[0].losses,eligible=ranked.filter(r=>r.losses===minLoss);
   if(level!=="easy"){
    const top=eligible.slice(0,level==="hard"?10:6),depth=level==="hard"?2:1;
-   for(let item of top){let vals=item.next.map((z,k)=>continuation(z,s,depth)-origin[k]);item.n=.32*item.n+.68*aggregate(vals)+item.info*.5-item.penalty*.5;item.searched=true}
+   for(let item of top){let vals=item.next.map((z,k)=>continuation(z,s,depth)-origin[k]);item.n=.32*item.n+.68*aggregate(vals)+item.info*.5-item.penalty*.5+.68*(baseRisk-item.risk);item.searched=true}
    let floor=Math.min(...top.map(r=>r.n));for(let item of eligible)if(!top.includes(item))item.n=Math.min(item.n,floor-.01);
   }
   return ranked.sort((a,b)=>a.losses-b.losses||b.n-a.n).map(({next,...r})=>r);
