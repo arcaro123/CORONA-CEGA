@@ -186,15 +186,34 @@ function strategic(){
    }
    return false;
   }
+ // Personality preferences are bounded: forced wins and safety always outrank style.
+ function personalityBias(v,a,s,profile){
+  if(profile==="balanced")return 0;
+  let p=v.board[a.i],q=v.board[a.j],t=p.t;
+  if(a.kind==="inspect")return profile==="defensive"?.5:profile==="rush"?-1.6:-.9;
+  if(a.kind==="crown")return profile==="rush"?5:profile==="defensive"?-1:0;
+  if(a.kind==="convert")return profile==="aggressive"&&a.t===5?2.5:0;
+  if(a.kind!=="move")return 0;
+  const forward=(Math.floor(a.j/W)-Math.floor(a.i/W))*(s===0?-1:1);
+  const progress=distance[a.i]-distance[a.j];
+  const center=i=>Math.max(0,6-Math.abs(Math.floor(i/W)-6));
+  const central=center(a.j)-center(a.i);
+  const capture=q&&q.s!==s?(q.t===null?(q.possible||[1,2,3,4,5]).filter(u=>matrix[t][u]).length/Math.max(1,q.possible?.length||5):Number(!!matrix[t][q.t])):0;
+  if(profile==="aggressive")return 3.2*capture+(t===2||t===5?1.5:0.6)*Math.max(0,forward)+.7*central;
+  if(profile==="defensive"){const useful=t!==0&&!matrix[0][t]||matrix[t][0];let route=useful?Math.max(...paths[t].map(d=>d[a.i]-d[a.j])):0;return 1.8*route+2*Number(useful&&doors.includes(a.j))+.6*capture;}
+  if(profile==="rush")return (t===0?3.5:t===1&&!v.crowned[s]?2.3:.4)*progress+(t===1&&!v.crowned[s]?1.3:0)*Math.max(0,forward);
+  if(profile==="unpredictable")return 2.8*(Math.random()-.5)+.6*central;
+  return 0;
+ }
  // Master uses an independent bounded search on plausible positions.
- function masterRank(g,s){
+ function masterRank(g,s,profile="balanced"){
   const v=view(g,s),list=actions(v,s);if(!list.length)return [];
   const scenes=Array.from({length:9},()=>sample(v,s));
   const ev=(z)=>evaluate(z,s)+(z.winner===null?105*((!z.crowned[s]?1:0)-(!z.crowned[1-s]?1:0)):0);
   const roots=scenes.map(ev);
   const aggregate=values=>{let avg=values.reduce((a,b)=>a+b,0)/values.length;return .74*avg+.26*Math.min(...values)};
   const penalty=a=>{if(a.kind!=="move")return 0;let forward=side(s)+": "+coord(a.i)+" → "+coord(a.j),back=side(s)+": "+coord(a.j)+" → "+coord(a.i);return (g.log||[]).slice(0,24).reduce((n,m)=>n+(m.startsWith(forward)?2:m.startsWith(back)?1:0),0)*(1+g.quiet/70)};
-  const info=a=>observationValue(v,a,s);
+  const info=a=>observationValue(v,a,s)+personalityBias(v,a,s,profile);
   // Detect decisive next-turn moves directly, including royal escape and capture.
 
   let ranked=list.map(a=>{let next=scenes.map(z=>advance(z,a)),values=next.map((z,k)=>ev(z)-roots[k]);let losses=next.filter(z=>z.winner===1-s||z.winner===null&&winningMove(z,1-s)).length;return {a,n:aggregate(values)+info(a)-penalty(a)-wastedAction(v,a,s)-650*losses/scenes.length,immediate:next.every(z=>z.winner===s),losses,next}});
@@ -267,15 +286,15 @@ function strategic(){
  }
 
  function wastedAction(v,a,s){let q=v.board[a.j],p=v.board[a.i];if(!q||q.s===s||q.t===null||q.t===undefined)return 0;if(a.kind==="inspect")return 2;if(a.kind==="move"&&!matrix[p.t][q.t])return 4;return 0}
- function strategyRank(g,s,level="hard"){
-  if(level==="master")return masterRank(g,s);
+ function strategyRank(g,s,level="hard",profile="balanced"){
+  if(level==="master")return masterRank(g,s,profile);
   const v=view(g,s),list=actions(v,s);if(!list.length)return [];
   const ns=level==="hard"?5:level==="normal"?3:2,scenes=Array.from({length:ns},()=>sample(v,s)),origin=scenes.map(z=>evaluate(z,s));
   const repetition=a=>{if(a.kind!=="move")return 0;let text=side(s)+": "+coord(a.i)+" → "+coord(a.j),reverse=side(s)+": "+coord(a.j)+" → "+coord(a.i);return (g.log||[]).slice(0,24).reduce((n,m)=>n+(m.startsWith(text)?2:m.startsWith(reverse)?1.2:0),0)*(1+g.quiet/70)};
   const aggregate=vals=>vals.reduce((a,b)=>a+b,0)/vals.length*(level==="easy"?.92:.78)+Math.min(...vals)*(level==="easy"?.08:.22);
   let baseRisk=publicGateRisk(v,s);
   let ranked=list.map(a=>{let next=scenes.map(z=>advance(z,a)),values=next.map((z,k)=>evaluate(z,s)-origin[k]),losses=next.filter(z=>z.winner===1-s||z.winner===null&&winningMove(z,1-s)).length;
-   let info=observationValue(v,a,s),penalty=repetition(a)+wastedAction(v,a,s);
+   let info=observationValue(v,a,s)+personalityBias(v,a,s,profile),penalty=repetition(a)+wastedAction(v,a,s);
    // Direct public evidence protects against a royal escape even if sampling misses that identity.
    let moved=next[0],publicBoard=moved.board.map(p=>p&&p.s!==s?v.board.find(q=>q&&q.id===p.id)||p:p);
    let risk=publicGateRisk({...v,board:publicBoard},s);
@@ -291,17 +310,17 @@ function strategic(){
   }
   return ranked.sort((a,b)=>a.losses-b.losses||b.n-a.n).map(({next,...r})=>r);
  }
- function strategyChoose(g,s,level){
-  let r=strategyRank(g,s,level);if(!r.length)return null;if(r[0].immediate)return r[0].a;
+ function strategyChoose(g,s,level,profile="balanced"){
+  let r=strategyRank(g,s,level,profile);if(!r.length)return null;if(r[0].immediate)return r[0].a;
   if(level==="master")return r[0].a;
   let safe=r.filter(x=>x.losses===r[0].losses&&x.n>=r[0].n-(level==="easy"?2.4:level==="normal"?1.0:.15));
   let noise=level==="easy"?2.5:level==="normal"?.8:.08;
   return safe.map(x=>({a:x.a,n:x.n+Math.random()*noise})).sort((a,b)=>b.n-a.n)[0].a;
  }
  // Randomized deployments with several strategic styles and no fixed piece squares.
- function formation(s,level="hard"){
+ function formation(s,level="hard",profile="balanced"){
   const cells=Array.from({length:W*H},(_,i)=>i).filter(i=>home(i,s));
-  const style=Math.floor(Math.random()*5),flank=Math.random()<.5?0:W-1;
+  const style=profile==="rush"?0:profile==="aggressive"?1:profile==="defensive"?3:profile==="balanced"?2:Math.floor(Math.random()*5),flank=Math.random()<.5?0:W-1;
   const depth=i=>s===0?Math.floor(i/W)-(H-3):2-Math.floor(i/W);
   const lane=i=>Math.abs(i%W-flank);
   const weighted=(options,weight)=>{let weights=options.map(i=>Math.max(.15,weight(i))),r=Math.random()*weights.reduce((a,b)=>a+b,0);for(let k=0;k<options.length;k++){r-=weights[k];if(r<=0)return options[k]}return options[options.length-1]};
@@ -317,6 +336,9 @@ function strategic(){
      if(t===2||t===5)n+=d===0?2.1:d===1?1.2:.3;
      if(t===3)n+=d===0?1.5:d===1?1.6:.6;
      if(t===4)n+=d===2?1.4:1;
+     if(profile==="rush"&&t===1)n+=d===0?2.8:.2;
+     if(profile==="aggressive"&&(t===2||t===5))n+=d===0?2.6:.3;
+     if(profile==="defensive"&&t!==1)n+=edge*.65;
      if(style===0&&t===1)n+=edge*.42;
      if(style===1&&(t===2||t===5))n+=(W-1-lane(i))*.42;
      if(style===2&&(t===1||t===3))n+=(4-edge)*.48;
