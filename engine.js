@@ -159,32 +159,56 @@ function strategic(){
  // Master uses an independent bounded search on plausible positions.
  function masterRank(g,s){
   const v=view(g,s),list=actions(v,s);if(!list.length)return [];
-  const scenes=Array.from({length:5},()=>sample(v,s));
+  const scenes=Array.from({length:9},()=>sample(v,s));
   const ev=(z)=>evaluate(z,s)+(z.winner===null?105*((!z.crowned[s]?1:0)-(!z.crowned[1-s]?1:0)):0);
   const roots=scenes.map(ev);
-  const aggregate=values=>{let avg=values.reduce((a,b)=>a+b,0)/values.length;return .76*avg+.24*Math.min(...values)};
+  const aggregate=values=>{let avg=values.reduce((a,b)=>a+b,0)/values.length;return .74*avg+.26*Math.min(...values)};
   const penalty=a=>{if(a.kind!=="move")return 0;let forward=side(s)+": "+coord(a.i)+" → "+coord(a.j),back=side(s)+": "+coord(a.j)+" → "+coord(a.i);return (g.log||[]).slice(0,24).reduce((n,m)=>n+(m.startsWith(forward)?2:m.startsWith(back)?1:0),0)*(1+g.quiet/70)};
   const info=a=>{let q=v.board[a.j];return q&&q.s!==s&&q.t===null?Math.log2(q.possible?.length||3)*(a.kind==="inspect"?2.2:1):0};
-  let ranked=list.map(a=>{let next=scenes.map(z=>advance(z,a)),values=next.map((z,k)=>ev(z)-roots[k]);return {a,n:aggregate(values)+info(a)-penalty(a)-wastedAction(v,a,s),immediate:next.every(z=>z.winner===s),next}});
+  // Detect decisive next-turn moves directly, including royal escape and capture.
+  function winningMove(z,sideToMove){
+   if(z.winner!==null)return z.winner===sideToMove;
+   const b=z.board,opponent=1-sideToMove;
+   const king=b.findIndex(p=>p&&p.s===opponent&&p.t===0);
+   const heirCount=z.crowned[opponent]?0:b.filter(p=>p&&p.s===opponent&&p.t===1).length;
+   const lastHeir=heirCount===1?b.findIndex(p=>p&&p.s===opponent&&p.t===1):-1;
+   for(let i=0;i<b.length;i++){const p=b[i];if(!p||p.s!==sideToMove)continue;
+    if(p.t===0&&destinations(b,i,0).some(j=>doors.includes(j)&&(!b[j]||b[j].s!==sideToMove&&matrix[0][b[j].t])))return true;
+    if(king>=0&&matrix[p.t][0]&&destinations(b,i,p.t).includes(king))return true;
+    if(lastHeir>=0&&matrix[p.t][1]&&destinations(b,i,p.t).includes(lastHeir))return true;
+   }
+   return false;
+  }
+  let ranked=list.map(a=>{let next=scenes.map(z=>advance(z,a)),values=next.map((z,k)=>ev(z)-roots[k]);let losses=next.filter(z=>z.winner===1-s||z.winner===null&&winningMove(z,1-s)).length;return {a,n:aggregate(values)+info(a)-penalty(a)-wastedAction(v,a,s)-650*losses/scenes.length,immediate:next.every(z=>z.winner===s),losses,next}});
   ranked.sort((a,b)=>Number(b.immediate)-Number(a.immediate)||b.n-a.n);
   if(ranked[0].immediate)return ranked.map(({next,...r})=>r);
   function search(z,depth,alpha,beta,budget){
    if(z.winner!==null||depth===0||budget.n<=0)return ev(z);
    let legal=actions(z);if(!legal.length)return z.turn===s?-10000:10000;
    let max=z.turn===s,king=z.board.findIndex(p=>p&&p.s===z.turn&&p.t===0);
-   let ordered=legal.map(a=>({a,n:quick(z,a)+(a.kind==="move"&&a.i===king?7:0)})).sort((a,b)=>b.n-a.n);
-   if(ordered[0].n>=10000)return z.turn===s?10000:-10000;
-   // Include defensive king moves and all immediate winning moves in the shortlist.
-   let selected=ordered.slice(0,depth>=3?3:4);
-   if(king>=0){for(let q of ordered.filter(q=>q.a.kind==="move"&&q.a.i===king).slice(0,2))if(!selected.includes(q))selected.push(q)}
+   if(winningMove(z,z.turn))return max?10000:-10000;
+   let ordered=legal.map(a=>({a,n:quick(z,a)+(a.kind==="move"&&a.i===king?5:0)})).sort((a,b)=>b.n-a.n);
+   // When a decisive reply is possible, consider every legal defence, not just captures.
+   if(winningMove(z,1-z.turn)){
+    let safe=[];
+    for(let item of ordered){let next=advance(z,item.a);if(next.winner===z.turn||next.winner===-1||next.winner===null&&!winningMove(next,next.turn))safe.push({...item,next})}
+    if(!safe.length)return max?-10000:10000;
+    ordered=safe;
+   }
+   let selected=ordered.slice(0,depth>=3?5:6);
+   if(king>=0){for(let q of ordered.filter(q=>q.a.kind==="move"&&q.a.i===king).slice(0,3))if(!selected.includes(q))selected.push(q)}
+   // Rank candidate successors by static evaluation before deeper alpha-beta search.
+   selected=selected.map(item=>({...item,next:item.next||advance(z,item.a)}));
+   for(let item of selected)item.order=ev(item.next)*(max?1:-1);
+   selected.sort((a,b)=>b.order-a.order);
    let best=max?-Infinity:Infinity;
-   for(let {a} of selected){if(budget.n--<=0)break;let value=search(advance(z,a),depth-1,alpha,beta,budget);if(max){best=Math.max(best,value);alpha=Math.max(alpha,best)}else{best=Math.min(best,value);beta=Math.min(beta,best)}if(beta<=alpha)break}
+   for(let {next} of selected){if(budget.n--<=0)break;let value=search(next,depth-1,alpha,beta,budget);if(max){best=Math.max(best,value);alpha=Math.max(alpha,best)}else{best=Math.min(best,value);beta=Math.min(beta,best)}if(beta<=alpha)break}
    return Number.isFinite(best)?best:ev(z)
   }
-  let top=ranked.slice(0,10);
-  for(let r of top){let values=r.next.map((z,k)=>search(z,2,-Infinity,Infinity,{n:35})-roots[k]);r.n=.24*r.n+.76*aggregate(values)+info(r.a)*.5-penalty(r.a)*.5-wastedAction(v,r.a,s)*.5}
-  top.sort((a,b)=>b.n-a.n);let finalists=top.slice(0,4);
-  for(let r of finalists){let values=r.next.map((z,k)=>search(z,4,-Infinity,Infinity,{n:105})-roots[k]);r.n=.35*r.n+.65*aggregate(values)+info(r.a)*.5-penalty(r.a)*.5-wastedAction(v,r.a,s)*.5;r.searched=true}
+  let top=ranked.slice(0,13);
+  for(let r of top){let values=r.next.map((z,k)=>search(z,2,-Infinity,Infinity,{n:45})-roots[k]);r.n=.25*r.n+.75*aggregate(values)+info(r.a)*.5-penalty(r.a)*.5-wastedAction(v,r.a,s)*.5}
+  top.sort((a,b)=>b.n-a.n);let finalists=top.slice(0,5);
+  for(let r of finalists){let values=r.next.map((z,k)=>search(z,4,-Infinity,Infinity,{n:155})-roots[k]);r.n=.32*r.n+.68*aggregate(values)+info(r.a)*.5-penalty(r.a)*.5-wastedAction(v,r.a,s)*.5-350*r.losses/scenes.length;r.searched=true}
   let floor=Math.min(...finalists.map(r=>r.n));for(let r of ranked)if(!finalists.includes(r))r.n=Math.min(r.n,floor-.01);
   return ranked.sort((a,b)=>b.n-a.n).map(({next,...r})=>r)
  }
@@ -207,15 +231,57 @@ function strategic(){
   return ranked;
  }
  function strategyChoose(g,s,level){let r=strategyRank(g,s,level);if(!r.length)return null;if(r[0].immediate)return r[0].a;if(level==="easy"&&Math.random()<.30)return r[Math.floor(Math.random()*r.length)].a;let noise=level==="easy"?4:level==="normal"?1.0:level==="master"?0:.08;return r.map(x=>({a:x.a,n:x.n+Math.random()*noise})).sort((a,b)=>b.n-a.n)[0].a}
- function formation(s,level="hard"){if(level==="easy")return auto(s);let cols=shuffle([0,1,2,3,4,5,6,7,8]),front=s===0?10:2,mid=s===0?11:1,back=s===0?12:0,placements=[],used=new Set();
-  function add(t,r,c){let i=r*W+c;if(used.has(i))return false;used.add(i);placements.push({t,i});return true}
-  let mirrored=Math.random()<.5,flank=mirrored?[1,7]:[7,1];add(2,front,flank[0]);add(2,front,flank[1]);add(5,front,4);add(3,front,mirrored?2:6);add(3,mid,mirrored?6:2);add(2,mid,4);
-  for(let c of shuffle([2,3,5,6])){if(placements.filter(p=>p.t===1).length>=4)break;add(1,front,c);if(placements.filter(p=>p.t===1).length<4&&Math.random()<.6)add(1,mid,c)}
-  while(placements.filter(p=>p.t===1).length<4){for(let c of cols){if(add(1,mid,c))break}}
-  let left=roster.slice();for(let p of placements)left.splice(left.indexOf(p.t),1);
-  for(let t of left){let cells=shuffle([front,mid,back].flatMap(r=>cols.map(c=>r*W+c))).filter(i=>!used.has(i));let i=cells[0];add(t,Math.floor(i/W),i%W)}
-  return placements;
+ // Randomized deployments with several strategic styles and no fixed piece squares.
+ function formation(s,level="hard"){
+  if(level==="easy")return auto(s);
+  const cells=Array.from({length:W*H},(_,i)=>i).filter(i=>home(i,s));
+  const style=Math.floor(Math.random()*5),flank=Math.random()<.5?0:W-1;
+  const depth=i=>s===0?Math.floor(i/W)-(H-3):2-Math.floor(i/W);
+  const lane=i=>Math.abs(i%W-flank);
+  const weighted=(options,weight)=>{let weights=options.map(i=>Math.max(.15,weight(i))),r=Math.random()*weights.reduce((a,b)=>a+b,0);for(let k=0;k<options.length;k++){r-=weights[k];if(r<=0)return options[k]}return options[options.length-1]};
+  function create(){
+   const board=Array(W*H).fill(null),placements=[];
+   // Every type can occupy any home square. Profiles only influence probabilities.
+   let order=shuffle(roster);
+   if(level==="master"||level==="hard")order=shuffle([1,1,1,1,2,2,2,5]).concat(shuffle([3,3,4,4,4,4]));
+   for(let t of order){
+    const i=weighted(cells.filter(i=>!board[i]),i=>{
+     let d=depth(i),x=i%W,edge=Math.abs(x-4),n=1;
+     if(t===1)n+=d===0?2.8:d===1?1.4:.35;
+     if(t===2||t===5)n+=d===0?2.1:d===1?1.2:.3;
+     if(t===3)n+=d===0?1.5:d===1?1.6:.6;
+     if(t===4)n+=d===2?1.4:1;
+     if(style===0&&t===1)n+=edge*.42;
+     if(style===1&&(t===2||t===5))n+=(W-1-lane(i))*.42;
+     if(style===2&&(t===1||t===3))n+=(4-edge)*.48;
+     if(style===3&&t===2)n+=edge*.5;
+     if(style===4)n+=1.2;
+     if(t===1){const other=placements.filter(p=>p.t===1);if(other.some(p=>dist(p.i,i)<=1))n*=.55}
+     if(t===2){const other=placements.filter(p=>p.t===2);if(other.length&&other.every(p=>(p.i%W+Math.floor(p.i/W))%2===(x+Math.floor(i/W))%2))n*=.6}
+     return n;
+    });
+    board[i]={s,t};placements.push({t,i});
+   }
+   let score=0,parity=new Set(),heirs=placements.filter(p=>p.t===1);
+   for(let {t,i} of placements){
+    let d=depth(i),free=destinations(board,i,t).filter(j=>!board[j]).length;
+    score+=Math.min(free,4)*(t===1||t===2||t===5?1.1:.5);
+    if(t===1)score+=(2-d)*1.5;
+    if(t===2){parity.add((i%W+Math.floor(i/W))%2);score+=(2-d)*.75}
+    if(t===5)score+=(2-d)*1.2;
+   }
+   score+=parity.size*3;
+   for(let a=0;a<heirs.length;a++)for(let b=a+1;b<heirs.length;b++)score+=Math.min(4,dist(heirs[a].i,heirs[b].i))*.4;
+   score+=Math.max(0,8-Math.min(...heirs.map(p=>kingRoute(p.i))))*.6;
+   return {placements,score};
+  }
+  if(level==="normal")return create().placements;
+  const candidates=Array.from({length:level==="master"?36:14},create).sort((a,b)=>b.score-a.score);
+  // Sample among several strong alternatives rather than always selecting the same template.
+  const top=candidates.slice(0,level==="master"?5:7);
+  return top[Math.floor(Math.random()*top.length)].placements;
  }
+
  return {rank:strategyRank,choose:strategyChoose,formation,sample,advance,evaluate};
 }
  function glyph(t){
