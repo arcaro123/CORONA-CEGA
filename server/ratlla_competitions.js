@@ -8,7 +8,7 @@ module.exports=function competitions({token,createMatch,getRoom,removeRoom,codeF
   if(t.status!=="playing")return;
   for(const m of t.matches){if(m.result||!m.room)continue;const r=getRoom(m.room);if(!r){m.room=null;m.attempt++;continue}
    if(r.winner!==null){m.result={winner:r.winner===0?m.a:m.b,draw:false,reason:r.forfeit?"abandonament":"partida"}}
-   else if(r.draw){if(t.format==="league")m.result={winner:null,draw:true,reason:"taules"};else{removeRoom(m.room);m.room=null;m.attempt++}}
+   else if(r.draw){if(t.format==="league")m.result={winner:null,draw:true,reason:"taules"};else{m.room=null;m.attempt++}}
   }
   if(t.format==="knockout"&&t.matches.filter(m=>m.round===t.round).every(m=>m.result)){
    const winners=t.matches.filter(m=>m.round===t.round).map(m=>m.result.winner);
