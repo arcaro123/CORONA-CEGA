@@ -77,7 +77,7 @@ const assert=require("node:assert/strict"),http=require("node:http"),rt=require(
    assert.equal((await ok("state",sb)).state.winner,0);
   }finally{Date.now=realNow}
   // Bots have no public session token; the server alone validates their moves.
-  assert.equal((await post("tournament_create",{format:"league",count:2,games:["chess"],botCount:1}))[0],400);
+  assert.equal((await post("tournament_create",{format:"league",count:2,games:["stratego"],botCount:1}))[0],400);
   const botHost=await ok("tournament_create",{format:"league",count:2,games:["c4"],botCount:1,name:"Human",clockMinutes:5});
   const botAuth={tournament:botHost.tournament.code,tournamentToken:botHost.token};
   assert.equal(botHost.tournament.players[1].bot,true);
@@ -94,6 +94,37 @@ const assert=require("node:assert/strict"),http=require("node:http"),rt=require(
    await ok("leave",human);
    assert.equal((await ok("tournament_state",botAuth)).tournament.champion[0],1);
   }finally{Date.now=oldNow}
+  // Each added AI must play legal moves through the same authoritative HTTP engine.
+  const rules=require("./ratlla_rules.js");
+  for(const kind of ["morris","go","chess","shogi"]){
+   const initial=rules.initial(kind),simulation=structuredClone(initial);
+   for(let i=0;i<8&&!simulation.draw&&simulation.winner===null;i++){
+    const snapshot=structuredClone(simulation);
+    const m=rules.tournamentBot(simulation,()=>.5);
+    assert.deepEqual(simulation,snapshot,"Bot search mutated original "+kind);
+    assert.notEqual(m,undefined,kind);
+    assert.equal(rules.move(simulation,m),true,kind);
+   }
+   const host=await ok("tournament_create",{format:"league",count:2,games:[kind],botCount:1,name:"Human"});
+   const auth={tournament:host.tournament.code,tournamentToken:host.token};
+   await ok("tournament_ready",{...auth,ready:true});await ok("tournament_start",auth);
+   const human=(await ok("tournament_match",{...auth,match:0})).match;
+   const origNow=Date.now;let sim=origNow();Date.now=()=>sim;
+   try{
+    const first=rules.tournamentBot(initial,()=>.5);
+    let st=(await ok("move",{...human,epoch:0,revision:0,move:first})).state;
+    assert.equal(st.revision,1,kind);
+    sim+=600;st=(await ok("state",human)).state;
+    assert.equal(st.revision,2,kind);
+    assert.equal(st.turn,0,kind);
+    const replay=rules.initial(kind);
+    for(const m of st.moves)assert.equal(rules.move(replay,m),true,kind);
+    await ok("leave",human);
+   }finally{Date.now=origNow}
+  }
+  const tactical=rules.initial("morris");
+  for(const m of [[null,0],[null,8],[null,1],[null,9]])assert.ok(rules.move(tactical,m));
+  assert.deepEqual(rules.tournamentBot(tactical,()=>0),[null,2]);
   const mixed=await ok("tournament_create",{format:"league",count:3,games:["c4"],botCount:2,name:"Human"});
   const mixedAuth={tournament:mixed.tournament.code,tournamentToken:mixed.token};
   await ok("tournament_ready",{...mixedAuth,ready:true});await ok("tournament_start",mixedAuth);
