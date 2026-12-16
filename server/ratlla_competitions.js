@@ -1,6 +1,6 @@
 /* Private competitions. Results originate exclusively in the authoritative room motor. */
 module.exports=function competitions({token,createMatch,getRoom,removeRoom,codeFor,now=()=>Date.now()}){
- const tournaments=new Map(),TTL=6*3600000,valid=new Set(["morris","c4","chess","go","shogi","stratego"]);
+ const tournaments=new Map(),requests=new Map(),TTL=6*3600000,valid=new Set(["morris","c4","chess","go","shogi","stratego"]);
  const safeName=(x,i)=>typeof x==="string"?Array.from(x.normalize("NFKC").replace(/[\p{Cc}\p{Cf}]/gu,"").trim()).slice(0,20).join("")||"Jugador "+(i+1):"Jugador "+(i+1);
  function add(t,a,b,round){const id=t.matches.length;const m={id,a,b,round,kind:t.games[id%t.games.length],room:null,result:null,attempt:0};t.matches.push(m);return m}
  function activate(t,m){if(m.result||m.room)return;const room=createMatch(t,m);m.room=room.code}
@@ -20,17 +20,22 @@ module.exports=function competitions({token,createMatch,getRoom,removeRoom,codeF
  function ranking(t){const rows=t.players.map((p,id)=>({id,name:p.name,played:0,wins:0,draws:0,losses:0,points:0}));for(const m of t.matches){if(!m.result)continue;for(const id of [m.a,m.b]){const r=rows[id];r.played++;if(m.result.draw){r.draws++;r.points+=1}else if(m.result.winner===id){r.wins++;r.points+=3}else r.losses++}}return rows.sort((a,b)=>b.points-a.points||b.wins-a.wins||a.id-b.id)}
  function state(t,seat){return {code:t.code,format:t.format,count:t.count,games:t.games,status:t.status,round:t.round,seat,players:t.players.map(p=>({name:p.name,ready:p.ready})),matches:t.matches.map(m=>({id:m.id,a:m.a,b:m.b,kind:m.kind,round:m.round,result:m.result,attempt:m.attempt,active:!!m.room&&!m.result})),ranking:ranking(t),champion:t.champion}}
  const fail=(status,error)=>({status,body:{error}}),ok=body=>({status:200,body});
+ function record(room){for(const t of tournaments.values())if(t.status==="playing"&&t.matches.some(x=>x.room===room.code&&!x.result)){t.touched=now();refresh(t);break}}
  function handle(action,m){
   const n=now();for(const [code,t] of tournaments)if(n-t.touched>TTL){for(const x of t.matches)if(x.room)removeRoom(x.room);tournaments.delete(code)}
+  for(const [id,q] of requests)if(!tournaments.has(q.code)||n-q.time>TTL)requests.delete(id);
+  const rid=typeof m.requestId==="string"&&/^[a-f0-9]{32,64}$/.test(m.requestId)?m.requestId:null;
+  if(rid&&requests.has(rid)){const old=requests.get(rid),t=tournaments.get(old.code),seat=t.players.findIndex(p=>p.token===old.token);if(seat>=0&&old.action===action&&old.input===String(m.tournament||"").toUpperCase())return ok({token:old.token,tournament:state(t,seat)});return fail(409,"Petició repetida amb altres dades")}
   if(action==="tournament_create"){
    if(tournaments.size>=50)return fail(503,"Servidor ple");
    if(!["league","knockout"].includes(m.format)||!Number.isInteger(m.count)||m.count<2||m.count>8||m.format==="knockout"&&![2,4,8].includes(m.count)||!Array.isArray(m.games)||!m.games.length||m.games.length>6||new Set(m.games).size!==m.games.length||m.games.some(k=>!valid.has(k)))return fail(400,"Configuració no vàlida");
-   const code=codeFor(tournaments),p={name:safeName(m.name,0),token:token(),ready:false},t={code,format:m.format,count:m.count,games:[...m.games],players:[p],matches:[],status:"lobby",round:1,champion:null,touched:n};tournaments.set(code,t);return ok({token:p.token,tournament:state(t,0)})
+   const code=codeFor(tournaments),p={name:safeName(m.name,0),token:token(),ready:false},t={code,format:m.format,count:m.count,games:[...m.games],players:[p],matches:[],status:"lobby",round:1,champion:null,touched:n};tournaments.set(code,t);if(rid)requests.set(rid,{code,token:p.token,action,input:"",time:n});return ok({token:p.token,tournament:state(t,0)})
   }
   const t=tournaments.get(String(m.tournament||"").toUpperCase());if(!t)return fail(404,"Torneig no disponible");
-  if(action==="tournament_join"){if(t.status!=="lobby"||t.players.length>=t.count)return fail(409,"Torneig ple o iniciat");const name=safeName(m.name,t.players.length);if(t.players.some(p=>p.name.toLowerCase()===name.toLowerCase()))return fail(409,"Aquest àlies ja està ocupat");const p={name,token:token(),ready:false};t.players.push(p);t.touched=n;return ok({token:p.token,tournament:state(t,t.players.length-1)})}
+  if(action==="tournament_join"){if(t.status!=="lobby"||t.players.length>=t.count)return fail(409,"Torneig ple o iniciat");const name=safeName(m.name,t.players.length);if(t.players.some(p=>p.name.toLowerCase()===name.toLowerCase()))return fail(409,"Aquest àlies ja està ocupat");const p={name,token:token(),ready:false};t.players.push(p);t.touched=n;if(rid)requests.set(rid,{code:t.code,token:p.token,action,input:t.code,time:n});return ok({token:p.token,tournament:state(t,t.players.length-1)})}
   const i=t.players.findIndex(p=>p.token===m.tournamentToken);if(i<0||!m.tournamentToken)return fail(403,"Accés no vàlid");
   t.touched=n;refresh(t);
+  if(action==="tournament_leave"){if(t.status==="playing")return fail(409,"El torneig encara està en curs");if(t.status==="lobby"){if(i===0)tournaments.delete(t.code);else t.players.splice(i,1)}return ok({left:true})}
   if(action==="tournament_state")return ok({tournament:state(t,i)});
   if(action==="tournament_ready"){if(t.status!=="lobby")return fail(409,"Torneig iniciat");t.players[i].ready=m.ready===true;return ok({tournament:state(t,i)})}
   if(action==="tournament_start"){
@@ -47,5 +52,5 @@ module.exports=function competitions({token,createMatch,getRoom,removeRoom,codeF
   }
   return fail(404,"Acció desconeguda")
  }
- return {handle};
+ return {handle,record};
 };
