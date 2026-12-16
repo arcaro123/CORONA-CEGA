@@ -230,7 +230,7 @@ function strategic(){
   const lead=gateOptions.find(x=>x.j===gate).lead,roles=[],used=new Set();
   function assign(role,targets,filter,weight,preferredId){
    if(roles.length>=cfg.roles)return;
-   let options=[];for(const x of own){if(used.has(x.p.id)||!filter(x.p))continue;for(let target of targets){if(walls.has(target)||target<0||target>=W*H)continue;const d=routeTo(x.p.t,target)[x.i];if(d>=30)continue;const occ=b[target];let cost=d+(occ&&occ.id!==x.p.id?(occ.s===s?3:2):0)-(x.p.id===preferredId?1.8:0);options.push({x,target,cost})}}
+   let options=[];for(const x of own){if(used.has(x.p.id)||!filter(x.p))continue;for(let target of targets){if(walls.has(target)||target<0||target>=W*H||roles.some(r=>r.target===target))continue;const d=routeTo(x.p.t,target)[x.i];if(d>=30)continue;const occ=b[target];let cost=d+(occ&&occ.id!==x.p.id?(occ.s===s?3:2):0)-(x.p.id===preferredId?1.8:0);options.push({x,target,cost})}}
    options.sort((a,b)=>a.cost-b.cost);let best=options[0];if(!best)return;
    used.add(best.x.p.id);roles.push({id:best.x.p.id,t:best.x.p.t,role,target:best.target,weight});
   }
@@ -261,6 +261,7 @@ function strategic(){
   }
   assign("reserve",[doors[1-gate],entry[1-gate]],guardType,1.7,oldId("reserve"));
   assign("reinforce",centres.filter(i=>!roles.some(r=>r.target===i)),active,1.3,oldId("reinforce"));
+  assign("secondLine",centres.filter(i=>!roles.some(r=>r.target===i)),active,1.1,oldId("secondLine"));
   return {kind,gate,roles,level,since:previous?.kind===kind&&previous.gate===gate&&previous.level===level&&previous.since<=v.round?previous.since:v.round,round:v.round,urgent};
  }
  function planValue(g,s,plan){
@@ -310,7 +311,7 @@ function strategic(){
   // Detect decisive next-turn moves directly, including royal escape and capture.
 
   let ranked=list.map(a=>{let next=scenes.map(z=>advance(z,a)),values=next.map((z,k)=>ev(z)-roots[k]);let losses=next.filter(z=>z.winner===1-s||z.winner===null&&winningMove(z,1-s)).length;return {a,n:aggregate(values)+info(a)-penalty(a)-wastedAction(v,a,s)-650*losses/scenes.length,immediate:next.every(z=>z.winner===s),losses,next}});
-  ranked.sort((a,b)=>Number(b.immediate)-Number(a.immediate)||b.n-a.n);
+  ranked.sort((a,b)=>Number(b.immediate)-Number(a.immediate)||a.losses-b.losses||b.n-a.n);
   if(ranked[0].immediate)return ranked.map(({next,...r})=>r);
   function search(z,depth,alpha,beta,budget){
    if(z.winner!==null||depth===0||budget.n<=0)return ev(z);
@@ -335,12 +336,12 @@ function strategic(){
    for(let {next} of selected){if(budget.n--<=0)break;let value=search(next,depth-1,alpha,beta,budget);if(max){best=Math.max(best,value);alpha=Math.max(alpha,best)}else{best=Math.min(best,value);beta=Math.min(beta,best)}if(beta<=alpha)break}
    return Number.isFinite(best)?best:ev(z)
   }
-  let top=ranked.slice(0,13);
+  let top=ranked.filter(r=>r.losses===ranked[0].losses).slice(0,13);
   for(let r of top){let values=r.next.map((z,k)=>search(z,2,-Infinity,Infinity,{n:45})-roots[k]);r.n=.25*r.n+.75*aggregate(values)+info(r.a)*.5-penalty(r.a)*.5-wastedAction(v,r.a,s)*.5}
   top.sort((a,b)=>b.n-a.n);let finalists=top.slice(0,5);
   for(let r of finalists){let values=r.next.map((z,k)=>search(z,4,-Infinity,Infinity,{n:155})-roots[k]);r.n=.32*r.n+.68*aggregate(values)+info(r.a)*.5-penalty(r.a)*.5-wastedAction(v,r.a,s)*.5-350*r.losses/scenes.length;r.searched=true}
   let floor=Math.min(...finalists.map(r=>r.n));for(let r of ranked)if(!finalists.includes(r))r.n=Math.min(r.n,floor-.01);
-  return ranked.sort((a,b)=>b.n-a.n).map(({next,...r})=>r)
+  return ranked.sort((a,b)=>a.losses-b.losses||b.n-a.n).map(({next,...r})=>r)
  }
  // Information is useful only when it changes a decision; inspect costs an entire turn.
  function observationValue(v,a,s){
