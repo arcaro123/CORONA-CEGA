@@ -85,27 +85,28 @@ function handle(req,res,pathname){
   for(const [id,v] of requests)if(now-v.time>TTL||!rooms.has(v.code))requests.delete(id);
   const action=pathname.slice(8);
   const rid=requestKey(m);
-  if((action==="create"||action==="join")&&rid&&requests.has(rid)){const old=requests.get(rid),r=rooms.get(old.code),side=r.tokens.indexOf(old.token);if(side>=0&&(r.kind===m.kind||r.lobby))return send(200,{token:old.token,state:publicState(r,side)})}
+  if((action==="create"||action==="join")&&rid&&requests.has(rid)){const old=requests.get(rid),r=rooms.get(old.code),side=r.tokens.indexOf(old.token);if(side>=0&&old.action===action&&old.kind===m.kind&&old.inputCode===String(m.code||"").toUpperCase())return send(200,{token:old.token,state:publicState(r,side)})}
   if(action==="create"){
    if(!kinds.has(m.kind))return send(400,{error:"Joc desconegut"});
    if(rooms.size>=200)return send(503,{error:"Servidor ple"});
    let code;do{code=crypto.randomBytes(3).toString("hex").toUpperCase()}while(rooms.has(code));
    const r={code,kind:m.kind,tokens:[token(),null],turn:0,moves:[],ready:[false,false],winner:null,draw:false,closed:false,touched:now,board:Array(100).fill(null),known:new Set(),captured:[Array(12).fill(0),Array(12).fill(0)],event:null};
-   reset(r);r.seen=[now,0];r.names=[alias(m.name,0),"Jugador 2"];r.lobby=m.lobby===true;r.started=!r.lobby;r.consent=[false,false];r.proposal=null;rooms.set(code,r);if(rid)requests.set(rid,{code,token:r.tokens[0],time:now});return send(200,{token:r.tokens[0],state:publicState(r,0)});
+   reset(r);r.seen=[now,0];r.names=[alias(m.name,0),"Jugador 2"];r.lobby=m.lobby===true;r.started=!r.lobby;r.consent=[false,false];r.proposal=null;rooms.set(code,r);if(rid)requests.set(rid,{code,token:r.tokens[0],time:now,action,kind:m.kind,inputCode:String(m.code||"").toUpperCase()});return send(200,{token:r.tokens[0],state:publicState(r,0)});
   }
   const r=rooms.get(String(m.code||"").toUpperCase());if(!r)return send(404,{error:"Sala no disponible"});
   if(action==="join"){
-   if(r.tokens[1]||r.closed||(r.kind!==m.kind&&!r.lobby))return send(409,{error:"Sala plena o d'un altre joc"});
-   r.tokens[1]=token();r.names[1]=alias(m.name,1);r.touched=now;r.seen[1]=now;if(rid)requests.set(rid,{code:r.code,token:r.tokens[1],time:now});return send(200,{token:r.tokens[1],state:publicState(r,1)});
+   if(r.tokens[1]||r.closed||(r.kind!==m.kind&&!r.lobby)||(r.lobby&&m.lobby!==true))return send(409,{error:"Sala plena o d'un altre joc"});
+   r.tokens[1]=token();r.names[1]=alias(m.name,1);r.touched=now;r.seen[1]=now;if(rid)requests.set(rid,{code:r.code,token:r.tokens[1],time:now,action,kind:m.kind,inputCode:String(m.code||"").toUpperCase()});return send(200,{token:r.tokens[1],state:publicState(r,1)});
   }
   const side=r.tokens.indexOf(m.token);if(side<0||!m.token)return send(403,{error:"Accés no vàlid"});
   r.touched=now;r.seen[side]=now;
   if(action==="leave"){r.closed=true;return send(200,{ok:true})}
   if(action==="state")return send(200,{state:publicState(r,side)});
+  if(r.closed)return send(409,{error:"La sala està tancada"});
   if(r.lobby&&!r.started){
    if(action==="ready"){if(r.proposal)return send(409,{error:"Resoleu primer el canvi de joc"});r.consent[side]=m.ready===true;return send(200,{state:publicState(r,side)})}
-   if(action==="propose"){if(side!==0||!kinds.has(m.kind)||m.kind===r.kind)return send(400,{error:"Canvi de joc no vàlid"});r.proposal=m.kind;r.consent=[false,false];return send(200,{state:publicState(r,side)})}
-   if(action==="accept"){if(side!==1||!r.proposal)return send(409,{error:"No hi ha cap canvi pendent"});if(m.accept===true){r.kind=r.proposal;reset(r);r.consent=[false,false]}r.proposal=null;return send(200,{state:publicState(r,side)})}
+   if(action==="propose"){if(side!==0||r.proposal||!r.tokens[1]||!kinds.has(m.kind)||m.kind===r.kind)return send(400,{error:"Canvi de joc no vàlid"});r.proposal=m.kind;r.consent=[false,false];return send(200,{state:publicState(r,side)})}
+   if(action==="accept"){if(side!==1||!r.proposal||m.proposal!==r.proposal)return send(409,{error:"No hi ha cap canvi pendent"});if(m.accept===true){r.kind=r.proposal;reset(r);r.consent=[false,false]}r.proposal=null;return send(200,{state:publicState(r,side)})}
    if(action==="start"){if(side!==0||!r.tokens[1]||!r.consent.every(Boolean)||r.proposal||r.seen.some(t=>now-t>=15000))return send(409,{error:"Calen dos jugadors connectats i preparats"});r.started=true;return send(200,{state:publicState(r,side)})}
    return send(409,{error:"La partida encara no ha començat"});
   }
