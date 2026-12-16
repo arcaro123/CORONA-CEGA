@@ -101,12 +101,58 @@ function botMove(g){
  const top=Math.max(...scores.map(x=>x[1]));const tied=scores.filter(x=>x[1]===top);
  return tied.length?tied[crypto.randomInt(tied.length)][0]:null;
 }
+// Stratego AI receives its own ranks and revealed enemy ranks only.
+function strategoBot(view,side,random=Math.random){
+ const options=[];
+ for(let i=0;i<100;i++){
+  const piece=view[i];if(!piece||piece[0]!==side||[0,11].includes(piece[1]))continue;
+  const p=[Math.floor(i/10),i%10],rank=piece[1];
+  for(const [dr,dc] of [[1,0],[-1,0],[0,1],[0,-1]])for(let d=1;d<=(rank===2?9:1);d++){
+   const q=[p[0]+dr*d,p[1]+dc*d];if(!legal(view,side,p,q))break;
+   const target=view[key(q)],forward=(side===0?-dr:dr)*d;
+   let score=forward*1.5+(.5-Math.abs(q[1]-4.5)/10)+random()*2;
+   if(target){
+    const t=target[1];
+    if(t===0)score+=1000;
+    else if(t===-1)score+=rank===2?6:rank===3?4:rank>=8?3:1;
+    else {const v=t===11?(rank===3?1:-1):rank===1&&t===10?1:Math.sign(rank-t);score+=v>0?14+t:v===0?2:-20-rank}
+   }
+   for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const z=[q[0]+a,q[1]+b];if(!coord(z))continue;
+    const enemy=view[key(z)];if(enemy&&enemy[0]!==side&&enemy[1]>rank&&enemy[1]!==11)score-=4;
+   }
+   options.push({m:[p,q],score});
+   if(target)break;
+  }
+ }
+ options.sort((a,b)=>b.score-a.score);return options[0]?.m;
+}
+function botFormation(side){
+ // Back rows hold the flag and bombs; movable pieces occupy the front.
+ const flagCol=crypto.randomInt(1,9),slots=Array(40).fill(null),flag=flagCol;
+ slots[flag]=0;for(const i of [flag-1,flag+1,flag+10])slots[i]=11;
+ const ranks=counts.flatMap((n,i)=>Array(n).fill(i));
+ for(const rank of [0,11,11,11])ranks.splice(ranks.indexOf(rank),1);
+ for(let i=ranks.length-1;i>0;i--){const j=crypto.randomInt(i+1);[ranks[i],ranks[j]]=[ranks[j],ranks[i]]}
+ for(let i=0;i<40;i++)if(slots[i]===null)slots[i]=ranks.pop();
+ return slots.map((rank,i)=>[side===0?9-Math.floor(i/10):Math.floor(i/10),i%10,rank]);
+}
 function progressRoom(r,now=Date.now()){
  if(r.bots)for(let i=0;i<2;i++)if(r.bots[i])r.seen[i]=now;
  clockTick(r,now);
  if(!r.bots?.[r.turn]||r.winner!==null||r.draw||r.closed||r.clock&&r.clock.phase!=="play"||now<(r.botDue||0))return;
- const m=r.kind==="c4"?botMove(r.game):rules.tournamentBot(r.game,()=>crypto.randomInt(1000000)/1000000);if(m===undefined||r.kind==="c4"&&m===null||!rules.move(r.game,m))return;
- r.moves.push(m);r.winner=r.game.winner;r.draw=r.game.draw;r.turn=1-r.turn;r.touched=now;r.botDue=now+500;
+ let m;
+ if(r.kind==="stratego"){
+  if(!r.ready.every(Boolean))return;
+  const side=r.turn,view=r.board.map((v,i)=>v?[v[0],v[0]===side||r.known.has(i)?v[1]:-1]:null);
+  m=strategoBot(view,side,()=>crypto.randomInt(1000000)/1000000);
+  if(!m||!stMove(r,side,m))return;
+ }else{
+  m=r.kind==="c4"?botMove(r.game):rules.tournamentBot(r.game,()=>crypto.randomInt(1000000)/1000000);
+  if(m===undefined||r.kind==="c4"&&m===null||!rules.move(r.game,m))return;
+  r.winner=r.game.winner;r.draw=r.game.draw;
+ }
+ r.moves.push(m);r.turn=1-r.turn;r.touched=now;r.botDue=now+500;
 }
 function publicState(r,side){
  const out={code:r.code,kind:r.kind,side,joined:!!r.tokens[1],turn:r.turn,revision:r.moves.length,ready:r.ready,winner:r.winner,draw:r.draw,closed:r.closed,epoch:r.epoch,rematch:r.rematch,names:r.names||["Jugador 1","Jugador 2"],lobby:r.lobby===true,started:r.started!==false,consent:r.consent||[false,false],proposal:r.proposal||null,competition:!!r.competition,spectatorConsent:r.spectatorConsent||[false,false],spectatorCode:r.spectatorConsent?.every(Boolean)?r.spectatorCode:null,online:r.seen.map(t=>Date.now()-t<15000)};
@@ -132,7 +178,7 @@ function roomCode(map,bytes=3){let code;do{code=crypto.randomBytes(bytes).toStri
 const competitions=require("./ratlla_competitions.js")({token,codeFor:m=>roomCode(m,4),getRoom:c=>rooms.get(c),removeRoom:c=>rooms.delete(c),tickRoom:progressRoom,arrive:clockArrival,createMatch(t,m){
  if(rooms.size>=200)throw Error("capacity");
  const r={code:roomCode(rooms),kind:m.kind,tokens:[token(),token()],touched:Date.now(),names:[t.players[m.a].name,t.players[m.b].name],lobby:false,started:true,consent:[true,true],proposal:null,seen:[Date.now(),Date.now()],competition:true};
- reset(r);r.bots=[!!t.players[m.a].bot,!!t.players[m.b].bot];r.botDue=Date.now()+500;if(t.clockMinutes){const ms=t.clockMinutes*60000;r.clock={phase:"arrival",remaining:[ms,ms],arrived:[false,false],since:Date.now()};r.seen=[0,0];for(let i=0;i<2;i++)if(r.bots[i])clockArrival(r,i)}rooms.set(r.code,r);return r
+ reset(r);r.bots=[!!t.players[m.a].bot,!!t.players[m.b].bot];r.botDue=Date.now()+500;if(r.kind==="stratego")for(let i=0;i<2;i++)if(r.bots[i])deploy(r,i,botFormation(i));if(t.clockMinutes){const ms=t.clockMinutes*60000;r.clock={phase:"arrival",remaining:[ms,ms],arrived:[false,false],since:Date.now()};r.seen=[0,0];for(let i=0;i<2;i++)if(r.bots[i])clockArrival(r,i)}rooms.set(r.code,r);return r
 }});
 function spectatorView(r){const s=publicState(r,-1);for(const k of ["side","event","code","spectatorCode","spectatorConsent","rematch"])delete s[k];return s}
 function handle(req,res,pathname){
@@ -140,7 +186,7 @@ function handle(req,res,pathname){
  const headers={"content-type":"application/json","cache-control":"no-store","access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"Content-Type"};
  const send=(status,obj)=>{res.writeHead(status,headers);res.end(JSON.stringify(obj))};
  if(req.method==="OPTIONS"){res.writeHead(204,headers);res.end();return true}
- if(pathname==="/ratlla/health"&&req.method==="GET"){send(200,{ok:true,protocol:1,features:["resume","rematch","rules","invite","lobby_v2","competitions_v1","spectators_v1","competition_clock_v1","competition_bots_c4_v1","competition_bots_board_v2"]});return true}
+ if(pathname==="/ratlla/health"&&req.method==="GET"){send(200,{ok:true,protocol:1,features:["resume","rematch","rules","invite","lobby_v2","competitions_v1","spectators_v1","competition_clock_v1","competition_bots_c4_v1","competition_bots_board_v2","competition_bots_stratego_v1"]});return true}
  if(req.method!=="POST"){send(405,{error:"Mètode no disponible"});return true}
  let body="",aborted=false;
  req.on("data",chunk=>{if(aborted)return;body+=chunk;if(body.length>16000){aborted=true;send(413,{error:"Petició massa gran"});}});
@@ -209,4 +255,4 @@ function handle(req,res,pathname){
  });
  return true;
 }
-module.exports={handle,legal,deploy,stMove,publicState};
+module.exports={handle,legal,deploy,stMove,publicState,strategoBot,botFormation};
