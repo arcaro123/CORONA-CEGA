@@ -37,7 +37,7 @@ module.exports=function competitions({token,createMatch,getRoom,removeRoom,codeF
    if(!["league","knockout"].includes(m.format)||!Number.isInteger(m.count)||m.count<2||m.count>8||m.format==="knockout"&&![2,4,8].includes(m.count)||!Array.isArray(m.games)||!m.games.length||m.games.length>6||new Set(m.games).size!==m.games.length||m.games.some(k=>!valid.has(k)))return fail(400,"Configuració no vàlida");
    if(m.clockMinutes!==undefined&&![0,5,10,20].includes(m.clockMinutes))return fail(400,"Rellotge no vàlid");
    const botCount=m.botCount??0;
-   if(!Number.isInteger(botCount)||botCount<0||botCount>=m.count||botCount>0&&(m.games.length!==1||m.games[0]!=="c4"))return fail(400,"Els bots només estan disponibles a quatre en ratlla");
+   if(!Number.isInteger(botCount)||botCount<0||botCount>=m.count||botCount>0&&m.games.includes("stratego"))return fail(400,"Els bots de torneig encara no estan disponibles a Stratego");
    const code=codeFor(tournaments),p={name:safeName(m.name,0),token:token(),ready:false},t={code,format:m.format,count:m.count,games:[...m.games],clockMinutes:m.clockMinutes||0,players:[p],matches:[],status:"lobby",round:1,champion:null,touched:n};for(let i=0;i<botCount;i++){let name="Bot "+(i+1);while(t.players.some(p=>p.name.toLowerCase()===name.toLowerCase()))name+=" IA";t.players.push({name,token:null,ready:true,bot:true})}tournaments.set(code,t);if(rid)requests.set(rid,{code,token:p.token,action,input:"",time:n});return ok({token:p.token,tournament:state(t,0)})
   }
   const t=tournaments.get(String(m.tournament||"").toUpperCase());if(!t)return fail(404,"Torneig no disponible");
