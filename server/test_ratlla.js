@@ -24,6 +24,27 @@ const assert=require("node:assert/strict");const http=require("node:http");const
   const sh=rules.initial("shogi");assert(!rules.move(sh,[-1,40,0]));assert(rules.move(sh,[54,45,0]));
   const go=rules.initial("go");assert(rules.move(go,40));assert(!rules.move(go,40));assert(rules.move(go,null));assert(rules.move(go,null));assert.notEqual(go.winner,null);
   const mo=rules.initial("morris");assert(!rules.move(mo,[0,1]));for(const m of [[null,0],[null,8],[null,1],[null,9],[null,2]])assert(rules.move(mo,m));assert.equal(mo.winner,0);
+  // New lobby protocol: room codes are sufficient; aliases, consent and host start.
+  const [,host]=await post("create",{kind:"chess",lobby:true,name:"Alzina",requestId:"c".repeat(32)});
+  const [,guest]=await post("join",{kind:"c4",lobby:true,code:host.state.code,name:"Roure",requestId:"d".repeat(32)});
+  const x={code:host.state.code,token:host.token},y={code:host.state.code,token:guest.token};
+  assert.equal(guest.state.kind,"chess");assert.deepEqual(guest.state.names,["Alzina","Roure"]);assert.equal(guest.state.started,false);
+  assert.equal((await post("move",{...x,revision:0,move:[52,36,0,4]}))[0],409);
+  assert.equal((await post("start",y))[0],409);
+  assert.equal((await post("propose",{...y,kind:"c4"}))[0],400);
+  assert.equal((await post("propose",{...x,kind:"c4"}))[1].state.proposal,"c4");
+  assert.equal((await post("accept",{...y,accept:true,proposal:"go"}))[0],409);
+  assert.equal((await post("accept",{...y,accept:false,proposal:"c4"}))[1].state.kind,"chess");
+  await post("propose",{...x,kind:"c4"});
+  assert.equal((await post("accept",{...y,accept:true,proposal:"c4"}))[1].state.kind,"c4");
+  const [,retry]=await post("join",{kind:"c4",lobby:true,code:host.state.code,name:"Roure",requestId:"d".repeat(32)});assert.equal(retry.token,guest.token);
+  assert.equal((await post("start",x))[0],409);
+  await post("ready",{...x,ready:true});await post("ready",{...y,ready:true});
+  const [,started]=await post("start",x);assert.equal(started.state.started,true);
+  assert.equal((await post("move",{...x,epoch:started.state.epoch,revision:0,move:0}))[0],200);
+  assert.equal((await post("move",{...x,epoch:started.state.epoch,revision:0,move:1}))[0],409);
+  assert.deepEqual((await post("state",y))[1].state.moves,[0]);
+  console.log("Lobby v2: aliases, code-only join, host start, consent, idempotency, state and revision passed.");
   console.log("RATLLA protocol, two HTTP clients, legal moves, recovery and rematch passed.");
  }finally{server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
