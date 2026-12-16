@@ -5,8 +5,8 @@ const assert=require("node:assert/strict"),http=require("node:http"),rt=require(
  const post=async(action,body)=>{const r=await fetch("http://127.0.0.1:"+server.address().port+"/ratlla/"+action,{method:"POST",body:JSON.stringify(body)});return [r.status,await r.json()]};
  const ok=async(action,body)=>{const [status,data]=await post(action,body);assert.equal(status,200,JSON.stringify(data));return data};
  try{
-  async function tour(format,count,games){
-   const host=await ok("tournament_create",{format,count,games,name:"Alzina"}),tournament=host.tournament.code,players=[{tournament,tournamentToken:host.token}];
+  async function tour(format,count,games,clockMinutes=0){
+   const host=await ok("tournament_create",{format,count,games,clockMinutes,name:"Alzina"}),tournament=host.tournament.code,players=[{tournament,tournamentToken:host.token}];
    for(let i=1;i<count;i++){const p=await ok("tournament_join",{tournament,name:"Rival "+i});players.push({tournament,tournamentToken:p.token})}
    assert.equal((await post("tournament_start",players[0]))[0],409);
    for(const p of players)await ok("tournament_ready",{...p,ready:true});
@@ -41,6 +41,41 @@ const assert=require("node:assert/strict"),http=require("node:http"),rt=require(
   assert.equal(view.status,"finished");assert.equal(view.ranking.find(x=>x.id===0).points,3);assert.equal(view.ranking.find(x=>x.id===2).points,6);
   const tie=await tour("knockout",2,["c4"]);[a,b]=await match(tie,tie.state.matches[0]);for(const [rev,m] of [2,0,3,1,1,5,0,3,0,6,0,0,0,1,5,4,2,2,1,1,3,3,3,5,1,2,5,3,6,5,5,4,2,2,4,6,6,4,6,4,6,4].entries())await ok("move",{...(rev%2?b:a),epoch:0,revision:rev,move:m});
   assert.equal((await ok("state",a)).state.draw,true);view=(await ok("tournament_state",tie.players[0])).tournament;assert.equal(view.status,"playing");assert.equal(view.matches[0].attempt,1);const [next]=await match(tie,view.matches[0]);assert.notEqual(next.code,a.code);
+  // Fake elapsed time, not a client-supplied timestamp.
+  const realNow=Date.now;let fake=realNow();Date.now=()=>fake;
+  try{
+   assert.equal((await post("tournament_create",{format:"league",count:2,games:["c4"],clockMinutes:1}))[0],400);
+   const timed=await tour("league",2,["c4"],5);
+   const first=(await ok("tournament_match",{...timed.players[0],match:0})).match;
+   let st=(await ok("state",first)).state;
+   assert.equal(st.clock.phase,"arrival");
+   assert.equal((await post("move",{...first,epoch:0,revision:0,move:3}))[0],409);
+   fake+=10000;
+   const second=(await ok("tournament_match",{...timed.players[1],match:0})).match;
+   st=(await ok("state",first)).state;
+   assert.deepEqual(st.clock.remaining,[300000,300000]);
+   fake+=20000;st=(await ok("move",{...first,epoch:0,revision:0,move:3})).state;
+   assert.deepEqual(st.clock.remaining,[280000,300000]);assert.equal(st.clock.active,1);
+   fake+=10000;st=(await ok("state",first)).state;
+   assert.deepEqual(st.clock.remaining,[280000,290000]);
+   fake+=290000;st=(await ok("state",second)).state;
+   assert.equal(st.winner,0);assert.equal(st.finishReason,"temps");assert.equal(st.clock.remaining[1],0);
+   assert.equal((await ok("tournament_state",timed.players[0])).tournament.matches[0].result.reason,"temps");
+   const absent=await tour("knockout",2,["c4"],5);
+   const present=(await ok("tournament_match",{...absent.players[0],match:0})).match;
+   fake+=120001;
+   st=(await ok("state",present)).state;
+   assert.equal(st.winner,0);assert.equal(st.finishReason,"absencia");
+   const setup=await tour("league",2,["stratego"],5);
+   const [sa,sb]=await match(setup,setup.state.matches[0]);
+   st=(await ok("state",sa)).state;assert.equal(st.clock.phase,"setup");
+   const rs=[1,1,8,5,4,4,4,3,2,1,1,6].flatMap((n,i)=>Array(n).fill(i));
+   await ok("setup",{...sa,items:rs.map((rank,i)=>[6+Math.floor(i/10),i%10,rank])});
+   fake+=180001;
+   st=(await ok("state",sa)).state;
+   assert.equal(st.winner,0);assert.equal(st.finishReason,"absencia_formacio");
+   assert.equal((await ok("state",sb)).state.winner,0);
+  }finally{Date.now=realNow}
   const host=await ok("create",{kind:"stratego"}),guest=await ok("join",{kind:"stratego",code:host.state.code});const x={code:host.state.code,token:host.token},y={code:host.state.code,token:guest.token};
   const counts=[1,1,8,5,4,4,4,3,2,1,1,6],ranks=counts.flatMap((n,i)=>Array(n).fill(i));
   for(const [side,p] of [x,y].entries())await ok("setup",{...p,items:ranks.map((rank,i)=>[(side===0?6:0)+Math.floor(i/10),i%10,rank])});
