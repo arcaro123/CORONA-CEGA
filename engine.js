@@ -168,9 +168,9 @@ function strategic(){
   if(t!==0&&doors.includes(a.j)&&!matrix[0][t])score+=5;
   return score;
  }
- function continuation(g,s,depth){if(g.winner!==null||depth===0)return evaluate(g,s);let list=actions(g);if(!list.length)return g.turn===s?-10000:10000;
-  let maximize=g.turn===s,top=list.map(a=>({a,n:quick(g,a)})).sort((a,b)=>b.n-a.n).slice(0,depth===2?4:3);let best=maximize?-Infinity:Infinity;
-  for(let {a} of top){let n=continuation(advance(g,a),s,depth-1);best=maximize?Math.max(best,n):Math.min(best,n)}
+ function continuation(g,s,depth,plan=null){if(g.winner!==null||depth===0)return evaluate(g,s)+planValue(g,s,plan);let list=actions(g);if(!list.length)return g.turn===s?-10000:10000;
+  let maximize=g.turn===s,top=list.map(a=>({a,n:quick(g,a)+planMove(g,a,s,plan)})).sort((a,b)=>b.n-a.n).slice(0,depth===2?4:3);let best=maximize?-Infinity:Infinity;
+  for(let {a} of top){let n=continuation(advance(g,a),s,depth-1,plan);best=maximize?Math.max(best,n):Math.min(best,n)}
   return best;
  }
   function winningMove(z,sideToMove){
@@ -186,6 +186,99 @@ function strategic(){
    }
    return false;
   }
+ // Strategic objectives and persistent, distinct piece assignments.
+ const planning={
+  easy:{goals:["centre","guard","escape"],roles:1,commit:2,weight:.65},
+  normal:{goals:["centre","guard","escape","escort"],roles:2,commit:3,weight:.9},
+  hard:{goals:["centre","guard","escape","escort","pressure","clear"],roles:3,commit:4,weight:1.15},
+  master:{goals:["centre","guard","escape","escort","pressure","clear","switch"],roles:5,commit:5,weight:1.4}
+ };
+ const routeCache=new Map();
+ function routeTo(t,target){
+  const k=t+":"+target;if(routeCache.has(k))return routeCache.get(k);
+  let d=Array(W*H).fill(30),q=[target];d[target]=0;
+  for(let n=0;n<q.length;n++)for(const j of graph[t][q[n]])if(d[j]===30){d[j]=d[q[n]]+1;q.push(j)}
+  routeCache.set(k,d);return d;
+ }
+ function makePlan(g,s,level="hard",profile="balanced",previous=null){
+  const v=view(g,s),cfg=planning[level]||planning.normal,b=v.board,own=[],enemy=[];
+  b.forEach((p,i)=>{if(p)(p.s===s?own:enemy).push({p,i})});
+  const royal=own.find(x=>x.p.t===0),heirs=own.filter(x=>x.p.t===1);
+  const suspects=enemy.filter(x=>x.p.t===0||x.p.t===null&&x.p.possible.includes(v.crowned[1-s]?0:1)||!v.crowned[1-s]&&x.p.t===1);
+  const threat=suspects.map(x=>({ ...x,gate:paths[0][0][x.i]<=paths[0][1][x.i]?0:1,d:distance[x.i],confidence:x.p.t===0?1:Math.min(1,behaviorWeight(v,x.p,x.i,v.crowned[1-s]?0:1)/Math.max(1,x.p.possible.length))})).sort((a,b)=>(a.d+(1-a.confidence)*2)-(b.d+(1-b.confidence)*2))[0];
+  const urgent=!!(v.crowned[1-s]&&threat&&threat.d<=4);
+  const material=own.length-enemy.length;
+  const center=own.filter(x=>x.p.t>1&&Math.abs(Math.floor(x.i/W)-6)<=2).length;
+  const gateOptions=[0,1].map(j=>{
+   let lead=royal||heirs.slice().sort((a,b)=>paths[1][j][a.i]-paths[1][j][b.i])[0];
+   let cost=lead?paths[lead.p.t][j][lead.i]:30;
+   for(let target of [entry[j],doors[j]]){let q=b[target];if(q&&q.s!==s)cost+=q.t!==null&&matrix[0][q.t]?1:5;else if(q&&q.id!==lead?.p.id)cost+=2}
+   for(let x of enemy)if(destinations(b,x.i,x.p.t??5).includes(entry[j]))cost+=1.2;
+   return {j,lead,cost};
+  }).sort((a,b)=>a.cost-b.cost);
+  const preferred=gateOptions[0],other=gateOptions[1];
+  let scores={centre:12-center*1.6+(v.round<16?4:0),guard:urgent?45:threat&&threat.d<=5?19:8,escape:royal?24:preferred.cost<=5?16:7,escort:royal?27:heirs.length?13:-20,pressure:12+material*1.5+(v.crowned[1-s]?5:0),clear:preferred.cost>5&&royal?29:9,switch:royal&&previous&&previous.gate!==preferred.j&&other.cost-preferred.cost>=3?34:0};
+  if(profile==="aggressive")scores.pressure+=5,scores.centre+=3;
+  if(profile==="defensive")scores.guard+=6;
+  if(profile==="rush")scores.escape+=6,scores.escort+=3;
+  if(profile==="unpredictable")scores.centre+=Math.sin(v.round*.7)*3,scores.pressure+=Math.cos(v.round*.7)*3;
+  if(!royal&&!heirs.length)scores.escape=scores.escort=scores.clear=scores.switch=-100;
+  if(previous&&cfg.goals.includes(previous.kind)&&previous.level===level&&v.round>=previous.since&&v.round-previous.since<=cfg.commit*2)scores[previous.kind]+=4;
+  let kind=urgent?"guard":cfg.goals.slice().sort((a,b)=>scores[b]-scores[a])[0];
+  let gate=kind==="guard"?(threat?.gate??preferred.j):preferred.j;
+  if(previous&&previous.kind===kind&&previous.level===level&&kind!=="guard"&&kind!=="switch"&&v.round>=previous.since&&v.round-previous.since<=cfg.commit*2&&gateOptions.find(x=>x.j===previous.gate)?.cost<=preferred.cost+2)gate=previous.gate;
+  const lead=gateOptions.find(x=>x.j===gate).lead,roles=[],used=new Set();
+  function assign(role,targets,filter,weight,preferredId){
+   if(roles.length>=cfg.roles)return;
+   let options=[];for(const x of own){if(used.has(x.p.id)||!filter(x.p))continue;for(let target of targets){if(walls.has(target)||target<0||target>=W*H)continue;const d=routeTo(x.p.t,target)[x.i];if(d>=30)continue;const occ=b[target];let cost=d+(occ&&occ.id!==x.p.id?(occ.s===s?3:2):0)-(x.p.id===preferredId?1.8:0);options.push({x,target,cost})}}
+   options.sort((a,b)=>a.cost-b.cost);let best=options[0];if(!best)return;
+   used.add(best.x.p.id);roles.push({id:best.x.p.id,t:best.x.p.t,role,target:best.target,weight});
+  }
+  const oldId=role=>previous?.kind===kind&&previous.gate===gate?previous.roles?.find(r=>r.role===role)?.id:null;
+  const guardType=p=>p.t>0&&!matrix[0][p.t],fighter=p=>p.t===2||p.t===5,active=p=>p.t>1;
+  const nearGate=j=>[entry[j],...adj(entry[j]).filter(i=>!doors.includes(i))];
+  const centres=[47,48,49,50,51,56,57,58,59,60,65,66,67,68,69].filter(i=>!walls.has(i));
+  if(kind==="guard"){
+   assign("block",[doors[gate],entry[gate]],guardType,3.8,oldId("block"));
+   assign("intercept",threat?graph[0][threat.i].concat(nearGate(gate)):nearGate(gate),fighter,3,oldId("intercept"));
+   assign("otherGate",[doors[1-gate],entry[1-gate]],guardType,2.1,oldId("otherGate"));
+  }else if(["escape","escort","clear","switch"].includes(kind)){
+   if(kind==="clear"||kind==="escort"||kind==="switch"){
+    let blockers=[entry[gate],doors[gate]].filter(i=>b[i]&&b[i].s!==s);
+    const target=blockers[0]??entry[gate],q=b[target];
+    const canClear=p=>fighter(p)||p.t>1&&q&&q.t!==null&&matrix[p.t][q.t];
+    assign("clear",[target,...adj(target)].filter(i=>i!==doors[gate]||blockers.includes(i)),canClear,3.1,oldId("clear"));
+   }
+   if(lead)assign("royal",[doors[gate]],p=>p.id===lead.p.id,royal?3.5:2.6,lead.p.id);
+   assign("escort",nearGate(gate).filter(i=>i!==entry[gate]),fighter,2.4,oldId("escort"));
+  }else if(kind==="pressure"){
+   const targets=enemy.filter(x=>x.p.t!==null?x.p.t===0||x.p.t===1:x.p.possible.includes(1)||x.p.possible.includes(0)).sort((a,b)=>distance[a.i]-distance[b.i]).slice(0,3).map(x=>x.i);
+   assign("pressure",targets.length?targets:centres,p=>p.t===5||p.t===4||p.t===2,2.8,oldId("pressure"));
+   assign("support",centres,active,1.9,oldId("support"));
+  }else{
+   assign("centre",centres,active,2.6,oldId("centre"));
+   assign("support",centres.filter(i=>!roles.some(r=>r.target===i)),active,2,oldId("support"));
+  }
+  assign("reserve",[doors[1-gate],entry[1-gate]],guardType,1.7,oldId("reserve"));
+  assign("reinforce",centres.filter(i=>!roles.some(r=>r.target===i)),active,1.3,oldId("reinforce"));
+  return {kind,gate,roles,level,since:previous?.kind===kind&&previous.gate===gate&&previous.level===level&&previous.since<=v.round?previous.since:v.round,round:v.round,urgent};
+ }
+ function planValue(g,s,plan){
+  if(g.winner!==null||!plan)return 0;
+  let n=0;for(let r of plan.roles){let i=g.board.findIndex(p=>p&&p.s===s&&p.id===r.id);if(i<0){n-=r.weight*4;continue}
+   let p=g.board[i],d=routeTo(p.t,r.target)[i];n+=r.weight*(10-Math.min(14,d));
+   if(i===r.target)n+=r.weight*1.5;
+   if(r.role==="royal"&&p.t===0)n+=r.weight*1.5;
+  }
+  return n*(planning[plan.level]?.weight||1);
+ }
+ function planMove(g,a,s,plan){
+  if(!plan||g.turn!==s)return 0;
+  const p=g.board[a.i],r=plan.roles.find(r=>r.id===p?.id);if(!r)return 0;
+  if(a.kind==="crown"&&r.role==="royal")return 3;
+  if(a.kind!=="move")return 0;
+  const d=routeTo(p.t,r.target);return clamp((d[a.i]-d[a.j])*r.weight,-5,5);
+ }
  // Personality preferences are bounded: forced wins and safety always outrank style.
  function personalityBias(v,a,s,profile){
   if(profile==="balanced")return 0;
@@ -206,10 +299,10 @@ function strategic(){
   return 0;
  }
  // Master uses an independent bounded search on plausible positions.
- function masterRank(g,s,profile="balanced"){
+ function masterRank(g,s,profile="balanced",plan=null){
   const v=view(g,s),list=actions(v,s);if(!list.length)return [];
   const scenes=Array.from({length:9},()=>sample(v,s));
-  const ev=(z)=>evaluate(z,s)+(z.winner===null?105*((!z.crowned[s]?1:0)-(!z.crowned[1-s]?1:0)):0);
+  const ev=(z)=>evaluate(z,s)+planValue(z,s,plan)+(z.winner===null?105*((!z.crowned[s]?1:0)-(!z.crowned[1-s]?1:0)):0);
   const roots=scenes.map(ev);
   const aggregate=values=>{let avg=values.reduce((a,b)=>a+b,0)/values.length;return .74*avg+.26*Math.min(...values)};
   const penalty=a=>{if(a.kind!=="move")return 0;let forward=side(s)+": "+coord(a.i)+" → "+coord(a.j),back=side(s)+": "+coord(a.j)+" → "+coord(a.i);return (g.log||[]).slice(0,24).reduce((n,m)=>n+(m.startsWith(forward)?2:m.startsWith(back)?1:0),0)*(1+g.quiet/70)};
@@ -224,7 +317,7 @@ function strategic(){
    let legal=actions(z);if(!legal.length)return z.turn===s?-10000:10000;
    let max=z.turn===s,king=z.board.findIndex(p=>p&&p.s===z.turn&&p.t===0);
    if(winningMove(z,z.turn))return max?10000:-10000;
-   let ordered=legal.map(a=>({a,n:quick(z,a)+(a.kind==="move"&&a.i===king?5:0)})).sort((a,b)=>b.n-a.n);
+   let ordered=legal.map(a=>({a,n:quick(z,a)+planMove(z,a,s,plan)+(a.kind==="move"&&a.i===king?5:0)})).sort((a,b)=>b.n-a.n);
    // When a decisive reply is possible, consider every legal defence, not just captures.
    if(winningMove(z,1-z.turn)){
     let safe=[];
@@ -286,14 +379,15 @@ function strategic(){
  }
 
  function wastedAction(v,a,s){let q=v.board[a.j],p=v.board[a.i];if(!q||q.s===s||q.t===null||q.t===undefined)return 0;if(a.kind==="inspect")return 2;if(a.kind==="move"&&!matrix[p.t][q.t])return 4;return 0}
- function strategyRank(g,s,level="hard",profile="balanced"){
-  if(level==="master")return masterRank(g,s,profile);
+ function strategyRank(g,s,level="hard",profile="balanced",plan=null){
+  plan=plan&&plan.round===g.round&&plan.level===level?plan:makePlan(g,s,level,profile,plan);
+  if(level==="master")return masterRank(g,s,profile,plan);
   const v=view(g,s),list=actions(v,s);if(!list.length)return [];
-  const ns=level==="hard"?5:level==="normal"?3:2,scenes=Array.from({length:ns},()=>sample(v,s)),origin=scenes.map(z=>evaluate(z,s));
+  const ns=level==="hard"?5:level==="normal"?3:2,scenes=Array.from({length:ns},()=>sample(v,s)),origin=scenes.map(z=>evaluate(z,s)+planValue(z,s,plan));
   const repetition=a=>{if(a.kind!=="move")return 0;let text=side(s)+": "+coord(a.i)+" → "+coord(a.j),reverse=side(s)+": "+coord(a.j)+" → "+coord(a.i);return (g.log||[]).slice(0,24).reduce((n,m)=>n+(m.startsWith(text)?2:m.startsWith(reverse)?1.2:0),0)*(1+g.quiet/70)};
   const aggregate=vals=>vals.reduce((a,b)=>a+b,0)/vals.length*(level==="easy"?.92:.78)+Math.min(...vals)*(level==="easy"?.08:.22);
   let baseRisk=publicGateRisk(v,s);
-  let ranked=list.map(a=>{let next=scenes.map(z=>advance(z,a)),values=next.map((z,k)=>evaluate(z,s)-origin[k]),losses=next.filter(z=>z.winner===1-s||z.winner===null&&winningMove(z,1-s)).length;
+  let ranked=list.map(a=>{let next=scenes.map(z=>advance(z,a)),values=next.map((z,k)=>evaluate(z,s)+planValue(z,s,plan)-origin[k]),losses=next.filter(z=>z.winner===1-s||z.winner===null&&winningMove(z,1-s)).length;
    let info=observationValue(v,a,s)+personalityBias(v,a,s,profile),penalty=repetition(a)+wastedAction(v,a,s);
    // Direct public evidence protects against a royal escape even if sampling misses that identity.
    let moved=next[0],publicBoard=moved.board.map(p=>p&&p.s!==s?v.board.find(q=>q&&q.id===p.id)||p:p);
@@ -305,13 +399,13 @@ function strategic(){
   let minLoss=ranked[0].losses,eligible=ranked.filter(r=>r.losses===minLoss);
   if(level!=="easy"){
    const top=eligible.slice(0,level==="hard"?10:6),depth=level==="hard"?2:1;
-   for(let item of top){let vals=item.next.map((z,k)=>continuation(z,s,depth)-origin[k]);item.n=.32*item.n+.68*aggregate(vals)+item.info*.5-item.penalty*.5+.68*(baseRisk-item.risk);item.searched=true}
+   for(let item of top){let vals=item.next.map((z,k)=>continuation(z,s,depth,plan)-origin[k]);item.n=.32*item.n+.68*aggregate(vals)+item.info*.5-item.penalty*.5+.68*(baseRisk-item.risk);item.searched=true}
    let floor=Math.min(...top.map(r=>r.n));for(let item of eligible)if(!top.includes(item))item.n=Math.min(item.n,floor-.01);
   }
   return ranked.sort((a,b)=>a.losses-b.losses||b.n-a.n).map(({next,...r})=>r);
  }
- function strategyChoose(g,s,level,profile="balanced"){
-  let r=strategyRank(g,s,level,profile);if(!r.length)return null;if(r[0].immediate)return r[0].a;
+ function strategyChoose(g,s,level,profile="balanced",plan=null){
+  let r=strategyRank(g,s,level,profile,plan);if(!r.length)return null;if(r[0].immediate)return r[0].a;
   if(level==="master")return r[0].a;
   let safe=r.filter(x=>x.losses===r[0].losses&&x.n>=r[0].n-(level==="easy"?2.4:level==="normal"?1.0:.15));
   let noise=level==="easy"?2.5:level==="normal"?.8:.08;
@@ -373,7 +467,7 @@ function strategic(){
   return top[Math.floor(Math.random()*top.length)].placements;
  }
 
- return {rank:strategyRank,choose:strategyChoose,formation,sample,advance,evaluate};
+ return {rank:strategyRank,choose:strategyChoose,formation,sample,advance,evaluate,plan:makePlan};
 }
  function glyph(t){
  const shapes=[
@@ -387,6 +481,6 @@ function strategic(){
  return '<svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+(shapes[Number.isInteger(t)&&t>=0&&t<6?t:6])+'</svg>';
 }
  const ai=strategic();
- return {types,symbols,roster,matrix,W,H,doors,walls,adj,home,neutral,side,coord,fresh,piece,setup,auto,actions,play,view,choose:ai.choose,rank:ai.rank,formation:ai.formation,destinations,glyph}
+ return {types,symbols,roster,matrix,W,H,doors,walls,adj,home,neutral,side,coord,fresh,piece,setup,auto,actions,play,view,choose:ai.choose,rank:ai.rank,formation:ai.formation,plan:ai.plan,destinations,glyph}
 }
 if(typeof module!=="undefined")module.exports=engine;
