@@ -214,4 +214,74 @@ function move(g,m){
  if(g.kind==="morris"&&g.winner===null){repetition(g,3);if(g.count>=120)g.draw=true}
  return true;
 }
-module.exports={initial,move,chessLegal,shLegal};
+// Bounded tournament AI, based only on the current public game state.
+function tournamentBot(g,random=Math.random){
+ if(!g||g.winner!==null||g.draw)return undefined;
+ const side=g.side,s=side===0?1:-1;
+ const pick=rows=>{
+  if(!rows.length)return undefined;
+  const best=Math.max(...rows.map(x=>x[1]));
+  const ties=rows.filter(x=>x[1]===best);
+  return ties[Math.min(ties.length-1,Math.floor(random()*ties.length))][0];
+ };
+ if(g.kind==="morris"){
+  const empty=range(24).filter(i=>!g.b[i]),own=side+1,opp=2-side;
+  const sources=g.unplaced[side]?[null]:range(24).filter(i=>g.b[i]===own);
+  const rows=[];
+  for(const f of sources)for(const t of empty){
+   const b=g.b.slice();if(f!==null)b[f]=0;b[t]=own;
+   const win=morrisLines.some(l=>l.every(i=>b[i]===own));
+   const danger=morrisLines.filter(l=>l.filter(i=>b[i]===opp).length===2&&l.some(i=>!b[i])).length;
+   const threats=morrisLines.filter(l=>l.filter(i=>b[i]===own).length===2&&l.some(i=>!b[i])).length;
+   rows.push([[f,t],win?10000:-100*danger+8*threats+morrisLines.filter(l=>l.includes(t)).length]);
+  }
+  return pick(rows);
+ }
+ if(g.kind==="go"){
+  const own=side+1,opp=2-side,enemyBefore=g.b.filter(x=>x===opp).length,rows=[];
+  for(const i of range(81)){
+   if(g.b[i])continue;
+   const h={...g,history:{...g.history}};
+   if(!go(h,i))continue;
+   const [grp,libs]=group(h.b,i);
+   const captured=enemyBefore-h.b.filter(x=>x===opp).length;
+   const adjacent=neigh(i,9).filter(x=>g.b[x]===own).length;
+   const score=12*captured+Math.min(5,libs.size)*2+Math.min(2,adjacent)*2+(libs.size===1?-15:0)+Math.min(row(i,9),col(i,9),8-row(i,9),8-col(i,9))*.3;
+   rows.push([i,score]);
+  }
+  if(!rows.length)return null;
+  if(g.passes&&g.count>50){const a=area(g.b);if(side===0?a[0]>a[1]+7.5:a[0]<=a[1]+7.5)return null}
+  return pick(rows);
+ }
+ if(g.kind==="chess"||g.kind==="shogi"){
+  const chessKind=g.kind==="chess",n=chessKind?8:9;
+  const legal=chessKind?chessLegal:shLegal,apply=chessKind?chessApply:shApply;
+  const values=chessKind?[0,100,320,330,500,900,0]:[0,100,300,320,450,550,800,1000,0,550,550,550,550,1100,1250];
+  const value=p=>values[Math.abs(p)]||0;
+  const material=h=>h.b.reduce((sum,p)=>sum+Math.sign(p)*s*value(p),0)+(chessKind?0:h.hands.reduce((sum,hand,i)=>sum+(i===side?1:-1)*hand.reduce((a,v,j)=>a+v*value(j),0),0));
+  const centre=i=>n-1-Math.abs(row(i,n)-(n-1)/2)-Math.abs(col(i,n)-(n-1)/2);
+  const choices=legal(g).map(m=>{
+   const h=apply(g,m),f=m[0],t=m[1];
+   const check=chessKind?chessAttack(h.b,h.b.indexOf(-s*6),s):shChecked(h.b,-s);
+   return {m,h,check,score:material(h)+3*(centre(t)-(f<0?0:centre(f)))+(check?25:0)+(chessKind&&[2,3].includes(m[3])?35:0)};
+  }).sort((a,b)=>b.score-a.score);
+  // Examine a small shortlist; all candidate moves were legal before scoring.
+  // Limit wall time on complex Shogi positions; no incomplete search is a proof.
+  const started=performance.now(),rows=[];
+  for(const c of choices.slice(0,6)){
+   if(rows.length&&performance.now()-started>25)break;
+   const replies=legal(c.h);
+   if(!replies.length){if(c.check||!chessKind)return c.m;rows.push([c.m,0]);continue}
+   let risk=0;
+   for(const reply of replies){
+    const target=c.h.b[reply[1]];
+    const loss=value(target)+(chessKind&&reply[3]===1?100:0);
+    risk=Math.max(risk,loss);
+   }
+   rows.push([c.m,c.score-risk*.85]);
+  }
+  return pick(rows);
+ }
+ return undefined;
+}
+module.exports={initial,move,chessLegal,shLegal,tournamentBot};
