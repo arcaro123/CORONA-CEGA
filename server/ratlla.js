@@ -58,6 +58,7 @@ function stMove(r,side,m){
 const ARRIVAL_MS=120000,SETUP_MS=180000;
 function clockTick(r,now=Date.now()){
  const c=r.clock;if(!c||r.winner!==null||r.draw||r.closed)return;
+ if(r.bots)for(let i=0;i<2;i++)if(r.bots[i])r.seen[i]=now;
  const lose=(side,reason)=>{r.winner=1-side;r.forfeit=true;r.finishReason=reason;c.phase="finished"};
  if(c.phase==="arrival"){
   if(c.arrived.every(Boolean)){c.phase=r.kind==="stratego"&&!r.ready.every(Boolean)?"setup":"play";c.since=now;return}
@@ -76,7 +77,9 @@ function clockTick(r,now=Date.now()){
   return;
  }
  if(c.phase==="play"){
-  c.remaining[r.turn]=Math.max(0,c.remaining[r.turn]-Math.max(0,now-c.since));c.since=now;
+  // A bot is scheduled by the server, not by the human polling frequency.
+  const tickAt=r.bots?.[r.turn]?Math.min(now,Math.max(c.since,r.botDue||now)):now;
+  c.remaining[r.turn]=Math.max(0,c.remaining[r.turn]-Math.max(0,tickAt-c.since));c.since=tickAt;
   if(c.remaining[r.turn]===0)lose(r.turn,"temps");
  }
 }
@@ -152,7 +155,7 @@ function progressRoom(r,now=Date.now()){
   if(m===undefined||r.kind==="c4"&&m===null||!rules.move(r.game,m))return;
   r.winner=r.game.winner;r.draw=r.game.draw;
  }
- r.moves.push(m);r.turn=1-r.turn;r.touched=now;r.botDue=now+500;
+ r.moves.push(m);r.turn=1-r.turn;r.touched=now;r.botDue=now+500;if(r.clock?.phase==="play")r.clock.since=now;
 }
 function publicState(r,side){
  const out={code:r.code,kind:r.kind,side,joined:!!r.tokens[1],turn:r.turn,revision:r.moves.length,ready:r.ready,winner:r.winner,draw:r.draw,closed:r.closed,epoch:r.epoch,rematch:r.rematch,names:r.names||["Jugador 1","Jugador 2"],lobby:r.lobby===true,started:r.started!==false,consent:r.consent||[false,false],proposal:r.proposal||null,competition:!!r.competition,spectatorConsent:r.spectatorConsent||[false,false],spectatorCode:r.spectatorConsent?.every(Boolean)?r.spectatorCode:null,online:r.seen.map(t=>Date.now()-t<15000)};
@@ -178,7 +181,7 @@ function roomCode(map,bytes=3){let code;do{code=crypto.randomBytes(bytes).toStri
 const competitions=require("./ratlla_competitions.js")({token,codeFor:m=>roomCode(m,4),getRoom:c=>rooms.get(c),removeRoom:c=>rooms.delete(c),tickRoom:progressRoom,arrive:clockArrival,createMatch(t,m){
  if(rooms.size>=200)throw Error("capacity");
  const r={code:roomCode(rooms),kind:m.kind,tokens:[token(),token()],touched:Date.now(),names:[t.players[m.a].name,t.players[m.b].name],lobby:false,started:true,consent:[true,true],proposal:null,seen:[Date.now(),Date.now()],competition:true};
- reset(r);r.bots=[!!t.players[m.a].bot,!!t.players[m.b].bot];r.botDue=Date.now()+500;if(r.kind==="stratego")for(let i=0;i<2;i++)if(r.bots[i])deploy(r,i,botFormation(i));if(t.clockMinutes){const ms=t.clockMinutes*60000;r.clock={phase:"arrival",remaining:[ms,ms],arrived:[false,false],since:Date.now()};r.seen=[0,0];for(let i=0;i<2;i++)if(r.bots[i])clockArrival(r,i)}rooms.set(r.code,r);return r
+ reset(r);r.bots=[!!t.players[m.a].bot,!!t.players[m.b].bot];r.spectatorConsent=r.bots.slice();r.botDue=Date.now()+500;if(r.kind==="stratego")for(let i=0;i<2;i++)if(r.bots[i])deploy(r,i,botFormation(i));if(t.clockMinutes){const ms=t.clockMinutes*60000;r.clock={phase:"arrival",remaining:[ms,ms],arrived:[false,false],since:Date.now()};r.seen=[0,0];for(let i=0;i<2;i++)if(r.bots[i])clockArrival(r,i)}rooms.set(r.code,r);return r
 }});
 function spectatorView(r){const s=publicState(r,-1);for(const k of ["side","event","code","spectatorCode","spectatorConsent","rematch"])delete s[k];return s}
 function handle(req,res,pathname){
