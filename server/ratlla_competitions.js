@@ -6,6 +6,11 @@ module.exports=function competitions({token,createMatch,getRoom,removeRoom,codeF
  function activate(t,m){if(m.result||m.room)return;const room=createMatch(t,m);m.room=room.code}
  function refresh(t){
   if(t.status!=="playing")return;
+  // Advance one bot-only match at a time; no human needs to enter its room.
+  if(!t.matches.some(m=>m.room&&!m.result&&t.players[m.a].bot&&t.players[m.b].bot)){
+   const pending=t.matches.find(m=>!m.room&&!m.result&&t.players[m.a].bot&&t.players[m.b].bot&&!t.matches.some(x=>x.room&&!x.result&&(x.a===m.a||x.b===m.a||x.a===m.b||x.b===m.b)));
+   if(pending)try{activate(t,pending)}catch{}
+  }
   for(const m of t.matches){if(m.result||!m.room)continue;const r=getRoom(m.room);if(!r){m.room=null;m.attempt++;continue}
    tickRoom(r,now());
    if(r.winner!==null){m.result={winner:r.winner===0?m.a:m.b,draw:false,reason:r.finishReason||(r.forfeit?"abandonament":"partida")}}
@@ -19,7 +24,7 @@ module.exports=function competitions({token,createMatch,getRoom,removeRoom,codeF
   if(t.format==="league"&&t.matches.every(m=>m.result)){t.status="finished";const rows=ranking(t);t.champion=rows.filter(x=>x.points===rows[0].points).map(x=>x.id)}
  }
  function ranking(t){const rows=t.players.map((p,id)=>({id,name:p.name,played:0,wins:0,draws:0,losses:0,points:0}));for(const m of t.matches){if(!m.result)continue;for(const id of [m.a,m.b]){const r=rows[id];r.played++;if(m.result.draw){r.draws++;r.points+=1}else if(m.result.winner===id){r.wins++;r.points+=3}else r.losses++}}return rows.sort((a,b)=>b.points-a.points||b.wins-a.wins||a.id-b.id)}
- function state(t,seat){return {code:t.code,format:t.format,count:t.count,games:t.games,clockMinutes:t.clockMinutes||0,status:t.status,round:t.round,seat,players:t.players.map(p=>({name:p.name,ready:p.ready})),matches:t.matches.map(m=>({id:m.id,a:m.a,b:m.b,kind:m.kind,round:m.round,result:m.result,attempt:m.attempt,active:!!m.room&&!m.result})),ranking:ranking(t),champion:t.champion}}
+ function state(t,seat){return {code:t.code,format:t.format,count:t.count,games:t.games,clockMinutes:t.clockMinutes||0,status:t.status,round:t.round,seat,players:t.players.map(p=>({name:p.name,ready:p.ready,bot:!!p.bot})),matches:t.matches.map(m=>({id:m.id,a:m.a,b:m.b,kind:m.kind,round:m.round,result:m.result,attempt:m.attempt,active:!!m.room&&!m.result})),ranking:ranking(t),champion:t.champion}}
  const fail=(status,error)=>({status,body:{error}}),ok=body=>({status:200,body});
  function record(room){for(const t of tournaments.values())if(t.status==="playing"&&t.matches.some(x=>x.room===room.code&&!x.result)){t.touched=now();refresh(t);break}}
  function handle(action,m){
@@ -31,7 +36,9 @@ module.exports=function competitions({token,createMatch,getRoom,removeRoom,codeF
    if(tournaments.size>=50)return fail(503,"Servidor ple");
    if(!["league","knockout"].includes(m.format)||!Number.isInteger(m.count)||m.count<2||m.count>8||m.format==="knockout"&&![2,4,8].includes(m.count)||!Array.isArray(m.games)||!m.games.length||m.games.length>6||new Set(m.games).size!==m.games.length||m.games.some(k=>!valid.has(k)))return fail(400,"Configuració no vàlida");
    if(m.clockMinutes!==undefined&&![0,5,10,20].includes(m.clockMinutes))return fail(400,"Rellotge no vàlid");
-   const code=codeFor(tournaments),p={name:safeName(m.name,0),token:token(),ready:false},t={code,format:m.format,count:m.count,games:[...m.games],clockMinutes:m.clockMinutes||0,players:[p],matches:[],status:"lobby",round:1,champion:null,touched:n};tournaments.set(code,t);if(rid)requests.set(rid,{code,token:p.token,action,input:"",time:n});return ok({token:p.token,tournament:state(t,0)})
+   const botCount=m.botCount??0;
+   if(!Number.isInteger(botCount)||botCount<0||botCount>=m.count||botCount>0&&(m.games.length!==1||m.games[0]!=="c4"))return fail(400,"Els bots només estan disponibles a quatre en ratlla");
+   const code=codeFor(tournaments),p={name:safeName(m.name,0),token:token(),ready:false},t={code,format:m.format,count:m.count,games:[...m.games],clockMinutes:m.clockMinutes||0,players:[p],matches:[],status:"lobby",round:1,champion:null,touched:n};for(let i=0;i<botCount;i++){let name="Bot "+(i+1);while(t.players.some(p=>p.name.toLowerCase()===name.toLowerCase()))name+=" IA";t.players.push({name,token:null,ready:true,bot:true})}tournaments.set(code,t);if(rid)requests.set(rid,{code,token:p.token,action,input:"",time:n});return ok({token:p.token,tournament:state(t,0)})
   }
   const t=tournaments.get(String(m.tournament||"").toUpperCase());if(!t)return fail(404,"Torneig no disponible");
   if(action==="tournament_join"){if(t.status!=="lobby"||t.players.length>=t.count)return fail(409,"Torneig ple o iniciat");const name=safeName(m.name,t.players.length);if(t.players.some(p=>p.name.toLowerCase()===name.toLowerCase()))return fail(409,"Aquest àlies ja està ocupat");const p={name,token:token(),ready:false};t.players.push(p);t.touched=n;if(rid)requests.set(rid,{code:t.code,token:p.token,action,input:t.code,time:n});return ok({token:p.token,tournament:state(t,t.players.length-1)})}
