@@ -77,7 +77,7 @@ const assert=require("node:assert/strict"),http=require("node:http"),rt=require(
    assert.equal((await ok("state",sb)).state.winner,0);
   }finally{Date.now=realNow}
   // Bots have no public session token; the server alone validates their moves.
-  assert.equal((await post("tournament_create",{format:"league",count:2,games:["stratego"],botCount:1}))[0],400);
+  assert.equal((await post("tournament_create",{format:"league",count:2,games:["stratego"],botCount:2}))[0],400);
   const botHost=await ok("tournament_create",{format:"league",count:2,games:["c4"],botCount:1,name:"Human",clockMinutes:5});
   const botAuth={tournament:botHost.tournament.code,tournamentToken:botHost.token};
   assert.equal(botHost.tournament.players[1].bot,true);
@@ -125,6 +125,28 @@ const assert=require("node:assert/strict"),http=require("node:http"),rt=require(
   const tactical=rules.initial("morris");
   for(const m of [[null,0],[null,8],[null,1],[null,9]])assert.ok(rules.move(tactical,m));
   assert.deepEqual(rules.tournamentBot(tactical,()=>0),[null,2]);
+  // Randomized deployments and a masked-only decision function.
+  for(let side=0;side<2;side++)for(let i=0;i<5;i++){
+   const r={board:Array(100).fill(null),ready:[false,false]};
+   assert.ok(rt.deploy(r,side,rt.botFormation(side)));
+   assert.equal(r.board.filter(Boolean).length,40);
+  }
+  const shost=await ok("tournament_create",{format:"league",count:2,games:["stratego"],botCount:1,name:"Human",clockMinutes:5});
+  const sauth={tournament:shost.tournament.code,tournamentToken:shost.token};
+  await ok("tournament_ready",{...sauth,ready:true});await ok("tournament_start",sauth);
+  const sm=(await ok("tournament_match",{...sauth,match:0})).match;
+  const oldSNow=Date.now;let sNow=oldSNow();Date.now=()=>sNow;
+  try{
+   let st=(await ok("state",sm)).state;assert.deepEqual(st.ready,[false,true]);assert.equal(st.clock.phase,"setup");
+   assert.ok(st.board.filter(Boolean).every(v=>v[0]===1&&v[1]===-1));
+   st=(await ok("setup",{...sm,items:rt.botFormation(0)})).state;assert.equal(st.clock.phase,"play");
+   const m=rt.strategoBot(st.board,0,()=>.5);assert.ok(m);
+   const frozen=JSON.stringify(st.board);rt.strategoBot(st.board,0,()=>.5);assert.equal(JSON.stringify(st.board),frozen);
+   st=(await ok("move",{...sm,epoch:0,revision:0,move:m})).state;assert.equal(st.revision,1);
+   sNow+=600;st=(await ok("state",sm)).state;assert.equal(st.revision,2);assert.equal(st.turn,0);
+   assert.ok(st.board.some(v=>v&&v[0]===1&&v[1]===-1));
+   await ok("leave",sm);
+  }finally{Date.now=oldSNow}
   const mixed=await ok("tournament_create",{format:"league",count:3,games:["c4"],botCount:2,name:"Human"});
   const mixedAuth={tournament:mixed.tournament.code,tournamentToken:mixed.token};
   await ok("tournament_ready",{...mixedAuth,ready:true});await ok("tournament_start",mixedAuth);
