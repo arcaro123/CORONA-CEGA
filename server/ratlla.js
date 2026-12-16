@@ -105,7 +105,7 @@ function progressRoom(r,now=Date.now()){
  if(r.bots)for(let i=0;i<2;i++)if(r.bots[i])r.seen[i]=now;
  clockTick(r,now);
  if(!r.bots?.[r.turn]||r.winner!==null||r.draw||r.closed||r.clock&&r.clock.phase!=="play"||now<(r.botDue||0))return;
- const m=botMove(r.game);if(m===null||!rules.move(r.game,m))return;
+ const m=r.kind==="c4"?botMove(r.game):rules.tournamentBot(r.game,()=>crypto.randomInt(1000000)/1000000);if(m===undefined||r.kind==="c4"&&m===null||!rules.move(r.game,m))return;
  r.moves.push(m);r.winner=r.game.winner;r.draw=r.game.draw;r.turn=1-r.turn;r.touched=now;r.botDue=now+500;
 }
 function publicState(r,side){
@@ -140,7 +140,7 @@ function handle(req,res,pathname){
  const headers={"content-type":"application/json","cache-control":"no-store","access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"Content-Type"};
  const send=(status,obj)=>{res.writeHead(status,headers);res.end(JSON.stringify(obj))};
  if(req.method==="OPTIONS"){res.writeHead(204,headers);res.end();return true}
- if(pathname==="/ratlla/health"&&req.method==="GET"){send(200,{ok:true,protocol:1,features:["resume","rematch","rules","invite","lobby_v2","competitions_v1","spectators_v1","competition_clock_v1","competition_bots_c4_v1"]});return true}
+ if(pathname==="/ratlla/health"&&req.method==="GET"){send(200,{ok:true,protocol:1,features:["resume","rematch","rules","invite","lobby_v2","competitions_v1","spectators_v1","competition_clock_v1","competition_bots_c4_v1","competition_bots_board_v2"]});return true}
  if(req.method!=="POST"){send(405,{error:"Mètode no disponible"});return true}
  let body="",aborted=false;
  req.on("data",chunk=>{if(aborted)return;body+=chunk;if(body.length>16000){aborted=true;send(413,{error:"Petició massa gran"});}});
