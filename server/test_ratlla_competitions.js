@@ -76,6 +76,24 @@ const assert=require("node:assert/strict"),http=require("node:http"),rt=require(
    assert.equal(st.winner,0);assert.equal(st.finishReason,"absencia_formacio");
    assert.equal((await ok("state",sb)).state.winner,0);
   }finally{Date.now=realNow}
+  // Bots have no public session token; the server alone validates their moves.
+  assert.equal((await post("tournament_create",{format:"league",count:2,games:["chess"],botCount:1}))[0],400);
+  const botHost=await ok("tournament_create",{format:"league",count:2,games:["c4"],botCount:1,name:"Human",clockMinutes:5});
+  const botAuth={tournament:botHost.tournament.code,tournamentToken:botHost.token};
+  assert.equal(botHost.tournament.players[1].bot,true);
+  assert.equal(botHost.tournament.players[1].ready,true);
+  assert.ok(!("token" in botHost.tournament.players[1]));
+  await ok("tournament_ready",{...botAuth,ready:true});await ok("tournament_start",botAuth);
+  const human=(await ok("tournament_match",{...botAuth,match:0})).match;
+  const oldNow=Date.now;let botNow=oldNow();Date.now=()=>botNow;
+  try{
+   let st=(await ok("state",human)).state;assert.deepEqual(st.bots,[false,true]);assert.equal(st.clock.phase,"play");
+   st=(await ok("move",{...human,epoch:0,revision:0,move:3})).state;assert.equal(st.revision,1);
+   botNow+=600;st=(await ok("state",human)).state;assert.equal(st.revision,2);assert.equal(st.turn,0);
+   assert.equal((await ok("state",human)).state.revision,2);
+   await ok("leave",human);
+   assert.equal((await ok("tournament_state",botAuth)).tournament.champion[0],1);
+  }finally{Date.now=oldNow}
   const host=await ok("create",{kind:"stratego"}),guest=await ok("join",{kind:"stratego",code:host.state.code});const x={code:host.state.code,token:host.token},y={code:host.state.code,token:guest.token};
   const counts=[1,1,8,5,4,4,4,3,2,1,1,6],ranks=counts.flatMap((n,i)=>Array(n).fill(i));
   for(const [side,p] of [x,y].entries())await ok("setup",{...p,items:ranks.map((rank,i)=>[(side===0?6:0)+Math.floor(i/10),i%10,rank])});
