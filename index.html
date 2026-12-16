@@ -309,14 +309,14 @@ body{background:#52746f}
  </div>
  </dialog>
 <dialog id="soundSettings" aria-labelledby="soundTitle"><div class="eyebrow">Ambientació de Kronos</div><h2 id="soundTitle">Configuració de so</h2><label class="sound-row">Música ambiental <input id="musicEnabled" type="checkbox"></label><label class="sound-row">Volum de música <input id="musicVolume" type="range" min="0" max="100" value="35"></label><label class="sound-row">Efectes sonors <input id="effectsEnabled" type="checkbox"></label><label class="sound-row">Volum dels efectes <input id="effectsVolume" type="range" min="0" max="100" value="65"></label><p class="muted"><span id="musicNow" aria-live="polite">Música preparada</span><br>Menú i preparació: <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400023" target="_blank" rel="noopener">Suonatore di Liuto</a>.<br>Partides: <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400020" target="_blank" rel="noopener">Teller of the Tales</a>.<br>Música de Kevin MacLeod (Incompetech), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (còpies d'arxiu: <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>). Reproducció en bucle i transicions de volum; gravacions sense modificar. El so s'activa amb una interacció.</p><button class="primary" id="soundClose">Entesos</button></dialog>
-<script src="kronos-music.js?v=1"></script><script src="online-config.js"></script><script src="engine.js?v=37"></script><script src="extras.js?v=32.1"></script><script>(function ui(E){
+<script src="kronos-music.js?v=1"></script><script src="online-config.js"></script><script src="engine.js?v=38"></script><script src="extras.js?v=32.1"></script><script>(function ui(E){
  const $=id=>document.getElementById(id),extra=extras(E);
  let g,mode="bot",level="normal",phase="setup",s=0,placements=[],pick=1,selected=-1,covered=false,timer=null,notice="",startSide=0,pendingReveal=null,revealOpen=false,lastAction=null,animatedRound=-1,ws=null,onlineBusy=false,onlineCode="",onlineRating=null,queued=false,onlineProfile=null,onlineAuthenticated=false,onlineGuest=false,ratingResult=null,rankedMatch=false,inspectMode=false,lastTrace=null,crownTimer=null,pendingCrown=null,pendingRenunciation=null;
  let matchMinutes=0,clockLeft=[0,0],clockActive=null,clockStamp=0,rematchRequested=false,rematchOpponent=false;
  let training="none",hintsEnabled=false,undoStack=[],hintAction=null,hintRound=-1,coachMessage="",masterWorker=null;
  const name=t=>E.types[t],sym=t=>E.symbols[t];
  const personalities={balanced:["Equilibrat","Combina control del centre, defensa i atac."],aggressive:["Ofensiu","Avança les peces actives i cerca captures."],defensive:["Defensiu","Prioritza la cobertura de les portes i les respostes segures."],rush:["Coronació i fugida","Prepara una coronació ràpida i una ruta de sortida."],unpredictable:["Imprevisible","Varia les preferències entre jugades competitives."]};
- let botPersonality="balanced",noteMode=false,noteId=null,notes=[new Map(),new Map()];
+ let botPlan=null,botPersonality="balanced",noteMode=false,noteId=null,notes=[new Map(),new Map()];
  const abbreviations=["R","H","C","E","P","A"];
  function noteViewer(){return mode==="online"?s:mode==="bot"?0:g.turn}
  function notesAvailable(){return phase==="play"&&!covered&&!revealOpen&&g.winner===null}
@@ -410,7 +410,7 @@ body{background:#52746f}
  function snapshot(){return {g:clone(g),trace:lastTrace?clone(lastTrace):null,last:lastAction?clone(lastAction):null}}
  function undoPractice(){
   if(mode!=="bot"||training!=="practice"||phase!=="play"||revealOpen||!undoStack.length)return;
-  clearTimeout(timer);clearMaster();resetResult();hideCrown();dismissConfirmation();const prev=undoStack.pop();g=prev.g;lastTrace=prev.trace;lastAction=prev.last;selected=-1;inspectMode=false;notice="";animatedRound=g.round;clearHint();coachMessage="Torn restaurat. Prova una decisió diferent.";render()
+  clearTimeout(timer);clearMaster();resetResult();hideCrown();dismissConfirmation();const prev=undoStack.pop();botPlan=null;g=prev.g;lastTrace=prev.trace;lastAction=prev.last;selected=-1;inspectMode=false;notice="";animatedRound=g.round;clearHint();coachMessage="Torn restaurat. Prova una decisió diferent.";render()
  }
  function hintText(){
   if(phase==="setup")return "Col·loca els quatre Hereus en llocs diferents. Els Cavallers i l’Assassí poden ajudar a protegir les portes.";
@@ -458,7 +458,7 @@ body{background:#52746f}
  $("confirmAccept").onclick=()=>{const c=confirmation;dismissConfirmation();if(c&&c.game===g&&c.round===g?.round&&c.phase===phase&&c.mode===mode&&c.turn===g?.turn)c.onAccept()};
  $("confirmDialog").addEventListener("cancel",e=>{e.preventDefault();dismissConfirmation()});
  $("confirmDialog").addEventListener("click",e=>{if(e.target!==$("confirmDialog"))return;const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dismissConfirmation()});
- function restart(){resetNotes();choosePersonality();dismissConfirmation();clearTimeout(timer);clockPause();resetClocks();rematchRequested=rematchOpponent=false;clearMaster();undoStack=[];clearHint();if($("formationDialog").open)$("formationDialog").close();resetResult();hideCrown();inspectMode=false;lastTrace=null;pendingCrown=null;pendingRenunciation=null;extra.abandon();ratingResult=null;rankedMatch=false;g=E.fresh();g.turn=startSide;phase=mode==="online"?"lobby":"setup";s=0;placements=[];pick=1;selected=-1;covered=false;notice="";pendingReveal=null;revealOpen=false;lastAction=null;animatedRound=-1;if($("revealDialog").open)$("revealDialog").close();$("revealCards").replaceChildren();$("revealResult").textContent="";render()}
+ function restart(){botPlan=null;resetNotes();choosePersonality();dismissConfirmation();clearTimeout(timer);clockPause();resetClocks();rematchRequested=rematchOpponent=false;clearMaster();undoStack=[];clearHint();if($("formationDialog").open)$("formationDialog").close();resetResult();hideCrown();inspectMode=false;lastTrace=null;pendingCrown=null;pendingRenunciation=null;extra.abandon();ratingResult=null;rankedMatch=false;g=E.fresh();g.turn=startSide;phase=mode==="online"?"lobby":"setup";s=0;placements=[];pick=1;selected=-1;covered=false;notice="";pendingReveal=null;revealOpen=false;lastAction=null;animatedRound=-1;if($("revealDialog").open)$("revealDialog").close();$("revealCards").replaceChildren();$("revealResult").textContent="";render()}
  function goHome(){const exit=()=>{clearTimeout(timer);leaveOnline();mode="bot";training="none";restart();phase="home";render()};
   if(phase==="play"&&g.winner===null||mode==="online"&&(onlineCode||queued)){askConfirmation("Sortir de la partida?",mode==="online"&&rankedMatch&&phase==="play"&&g.winner===null?"Si abandones aquesta partida competitiva, pots perdre punts Elo.":"Vols sortir de la partida o de la sala actual?","Sortir",exit,true);return}exit()
  }
@@ -481,10 +481,11 @@ body{background:#52746f}
   timer=setTimeout(()=>{const state=g,round=g.round;const active=()=>mode==="bot"&&phase==="play"&&g===state&&g.round===round&&g.turn===1&&g.winner===null&&!revealOpen&&!document.querySelector("dialog[open]");
    const finish=a=>{if(active()){if(a&&E.actions(g).some(b=>b.kind===a.kind&&b.i===a.i&&b.j===a.j&&b.t===a.t))execute(a);else{let fallback=E.choose(g,1,"normal",botPersonality);if(fallback)execute(fallback);else render()}}};
    if(!active())return;
-   if(level!=="master"){finish(E.choose(g,1,level,botPersonality));return}
-   try{const source='importScripts('+JSON.stringify(new URL("engine.js?v=37",location.href).href)+');const E=engine();onmessage=e=>postMessage(E.choose(e.data.state,1,"master",e.data.profile));';const url=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));try{masterWorker=new Worker(url)}finally{URL.revokeObjectURL(url)}
-    const worker=masterWorker;worker.onmessage=e=>{if(masterWorker!==worker)return;clearMaster();finish(e.data)};worker.onerror=()=>{if(masterWorker!==worker)return;clearMaster();if(active())finish(E.choose(g,1,"hard",botPersonality))};worker.postMessage({state:E.view(g,1),profile:botPersonality})
-   }catch{clearMaster();finish(E.choose(g,1,"hard",botPersonality))}
+   botPlan=E.plan(g,1,level,botPersonality,botPlan);
+   if(level!=="master"){finish(E.choose(g,1,level,botPersonality,botPlan));return}
+   try{const source='importScripts('+JSON.stringify(new URL("engine.js?v=38",location.href).href)+');const E=engine();onmessage=e=>postMessage(E.choose(e.data.state,1,"master",e.data.profile,e.data.plan));';const url=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));try{masterWorker=new Worker(url)}finally{URL.revokeObjectURL(url)}
+    const worker=masterWorker;worker.onmessage=e=>{if(masterWorker!==worker)return;clearMaster();finish(e.data)};worker.onerror=()=>{if(masterWorker!==worker)return;clearMaster();if(active())finish(E.choose(g,1,"hard",botPersonality,botPlan))};worker.postMessage({state:E.view(g,1),profile:botPersonality,plan:botPlan})
+   }catch{clearMaster();finish(E.choose(g,1,"hard",botPersonality,botPlan))}
   },420)
  }
  let resultShown=false,finalRevealed=false;
