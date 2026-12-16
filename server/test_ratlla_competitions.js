@@ -1,0 +1,57 @@
+const assert=require("node:assert/strict"),http=require("node:http"),rt=require("./ratlla");
+(async()=>{
+ const server=http.createServer((req,res)=>rt.handle(req,res,new URL(req.url,"http://localhost").pathname));
+ await new Promise(r=>server.listen(0,"127.0.0.1",r));
+ const post=async(action,body)=>{const r=await fetch("http://127.0.0.1:"+server.address().port+"/ratlla/"+action,{method:"POST",body:JSON.stringify(body)});return [r.status,await r.json()]};
+ const ok=async(action,body)=>{const [status,data]=await post(action,body);assert.equal(status,200,JSON.stringify(data));return data};
+ try{
+  async function tour(format,count,games){
+   const host=await ok("tournament_create",{format,count,games,name:"Alzina"}),tournament=host.tournament.code,players=[{tournament,tournamentToken:host.token}];
+   for(let i=1;i<count;i++){const p=await ok("tournament_join",{tournament,name:"Rival "+i});players.push({tournament,tournamentToken:p.token})}
+   assert.equal((await post("tournament_start",players[0]))[0],409);
+   for(const p of players)await ok("tournament_ready",{...p,ready:true});
+   assert.equal((await post("tournament_start",players[1]))[0],409);
+   const started=await ok("tournament_start",players[0]);return {players,state:started.tournament};
+  }
+  async function match(t,m){
+   const a=(await ok("tournament_match",{...t.players[m.a],match:m.id})).match,b=(await ok("tournament_match",{...t.players[m.b],match:m.id})).match;
+   assert.equal(a.code,b.code);assert.notEqual(a.token,b.token);
+   assert.equal((await post("state",{code:a.code,token:"fake"}))[0],403);
+   return [a,b]
+  }
+  async function winC4(a,b){
+   for(const [rev,m] of [0,6,1,6,2,5,3].entries()){const p=rev%2?b:a;await ok("move",{...p,epoch:0,revision:rev,move:m})}
+   assert.equal((await ok("state",b)).state.winner,0)
+  }
+  const t=await tour("knockout",4,["c4"]);
+  assert.equal(t.state.matches.length,2);
+  assert.equal((await post("tournament_match",{...t.players[2],match:0}))[0],403);
+  let [a,b]=await match(t,t.state.matches[0]);await winC4(a,b);
+  assert.equal((await post("rematch",{...a,epoch:0}))[0],409);
+  [a,b]=await match(t,t.state.matches[1]);await ok("leave",b);
+  let view=(await ok("tournament_state",t.players[0])).tournament;
+  assert.equal(view.round,2);assert.equal(view.matches.length,3);assert.equal(view.matches[1].result.reason,"abandonament");
+  [a,b]=await match(t,view.matches[2]);await winC4(a,b);view=(await ok("tournament_state",t.players[0])).tournament;
+  assert.equal(view.status,"finished");assert.equal(view.champion,0);assert.ok(!JSON.stringify(view).includes(a.token));
+  const l=await tour("league",3,["c4","go"]);
+  assert.equal(l.state.matches.length,3);assert.equal(l.state.matches[1].kind,"go");
+  [a,b]=await match(l,l.state.matches[0]);assert.equal((await post("tournament_match",{...l.players[0],match:1}))[0],409);await winC4(a,b);
+  [a,b]=await match(l,l.state.matches[1]);await ok("move",{...a,epoch:0,revision:0,move:null});await ok("move",{...b,epoch:0,revision:1,move:null});
+  [a,b]=await match(l,l.state.matches[2]);await ok("leave",a);view=(await ok("tournament_state",l.players[0])).tournament;
+  assert.equal(view.status,"finished");assert.equal(view.ranking.find(x=>x.id===0).points,4);assert.equal(view.ranking.find(x=>x.id===2).points,4);
+  const tie=await tour("knockout",2,["go"]);[a,b]=await match(tie,tie.state.matches[0]);await ok("move",{...a,epoch:0,revision:0,move:null});await ok("move",{...b,epoch:0,revision:1,move:null});
+  assert.equal((await ok("state",a)).state.draw,true);view=(await ok("tournament_state",tie.players[0])).tournament;assert.equal(view.status,"playing");assert.equal(view.matches[0].attempt,1);const [next]=await match(tie,view.matches[0]);assert.notEqual(next.code,a.code);
+  const host=await ok("create",{kind:"stratego"}),guest=await ok("join",{kind:"stratego",code:host.state.code});const x={code:host.state.code,token:host.token},y={code:host.state.code,token:guest.token};
+  const counts=[1,1,8,5,4,4,4,3,2,1,1,6],ranks=counts.flatMap((n,i)=>Array(n).fill(i));
+  for(const [side,p] of [x,y].entries())await ok("setup",{...p,items:ranks.map((rank,i)=>[(side===0?6:0)+Math.floor(i/10),i%10,rank])});
+  assert.equal((await ok("spectator_consent",{...x,allow:true})).state.spectatorCode,null);
+  const code=(await ok("spectator_consent",{...y,allow:true})).state.spectatorCode;assert.equal(code.length,12);
+  const watch=(await ok("spectator_state",{spectatorCode:code})).state;
+  assert.equal(watch.board.filter(Boolean).length,80);assert.ok(watch.board.filter(Boolean).every(v=>v[1]===-1));assert.ok(!("code" in watch)&&!("side" in watch)&&!("spectatorCode" in watch)&&!("event" in watch));
+  assert.equal((await post("move",{code:x.code,token:code,revision:0,move:[[6,2],[5,2]]}))[0],403);
+  await ok("spectator_consent",{...x,allow:false});assert.equal((await post("spectator_state",{spectatorCode:code}))[0],404);
+  const config={format:"league",count:2,games:["c4"],name:"Host",requestId:"e".repeat(32)};
+  assert.equal((await ok("tournament_create",config)).token,(await ok("tournament_create",config)).token);
+  console.log("PASS: knockout, league, multiple games, draw rematch, authoritative results, forfeit, match exclusivity, spectator consent and hidden Stratego ranks");
+ }finally{server.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
