@@ -38,8 +38,8 @@ const assert=require("node:assert/strict"),http=require("node:http"),rt=require(
   [a,b]=await match(l,l.state.matches[0]);assert.equal((await post("tournament_match",{...l.players[0],match:1}))[0],409);await winC4(a,b);
   [a,b]=await match(l,l.state.matches[1]);await ok("move",{...a,epoch:0,revision:0,move:null});await ok("move",{...b,epoch:0,revision:1,move:null});
   [a,b]=await match(l,l.state.matches[2]);await ok("leave",a);view=(await ok("tournament_state",l.players[0])).tournament;
-  assert.equal(view.status,"finished");assert.equal(view.ranking.find(x=>x.id===0).points,4);assert.equal(view.ranking.find(x=>x.id===2).points,4);
-  const tie=await tour("knockout",2,["go"]);[a,b]=await match(tie,tie.state.matches[0]);await ok("move",{...a,epoch:0,revision:0,move:null});await ok("move",{...b,epoch:0,revision:1,move:null});
+  assert.equal(view.status,"finished");assert.equal(view.ranking.find(x=>x.id===0).points,3);assert.equal(view.ranking.find(x=>x.id===2).points,6);
+  const tie=await tour("knockout",2,["c4"]);[a,b]=await match(tie,tie.state.matches[0]);for(const [rev,m] of [2,0,3,1,1,5,0,3,0,6,0,0,0,1,5,4,2,2,1,1,3,3,3,5,1,2,5,3,6,5,5,4,2,2,4,6,6,4,6,4,6,4].entries())await ok("move",{...(rev%2?b:a),epoch:0,revision:rev,move:m});
   assert.equal((await ok("state",a)).state.draw,true);view=(await ok("tournament_state",tie.players[0])).tournament;assert.equal(view.status,"playing");assert.equal(view.matches[0].attempt,1);const [next]=await match(tie,view.matches[0]);assert.notEqual(next.code,a.code);
   const host=await ok("create",{kind:"stratego"}),guest=await ok("join",{kind:"stratego",code:host.state.code});const x={code:host.state.code,token:host.token},y={code:host.state.code,token:guest.token};
   const counts=[1,1,8,5,4,4,4,3,2,1,1,6],ranks=counts.flatMap((n,i)=>Array(n).fill(i));
