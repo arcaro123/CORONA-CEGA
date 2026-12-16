@@ -74,7 +74,7 @@ const competitions=require("./ratlla_competitions.js")({token,codeFor:m=>roomCod
  const r={code:roomCode(rooms),kind:m.kind,tokens:[token(),token()],touched:Date.now(),names:[t.players[m.a].name,t.players[m.b].name],lobby:false,started:true,consent:[true,true],proposal:null,seen:[Date.now(),Date.now()],competition:true};
  reset(r);rooms.set(r.code,r);return r
 }});
-function spectatorView(r){const s=publicState(r,-1);delete s.side;delete s.event;return s}
+function spectatorView(r){const s=publicState(r,-1);for(const k of ["side","event","code","spectatorCode","spectatorConsent","rematch"])delete s[k];return s}
 function handle(req,res,pathname){
  if(!pathname.startsWith("/ratlla/"))return false;
  const headers={"content-type":"application/json","cache-control":"no-store","access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"Content-Type"};
@@ -109,7 +109,7 @@ function handle(req,res,pathname){
   }
   const side=r.tokens.indexOf(m.token);if(side<0||!m.token)return send(403,{error:"Accés no vàlid"});
   r.touched=now;r.seen[side]=now;
-  if(action==="leave"){if(r.competition&&r.winner===null&&!r.draw){r.winner=1-side;r.forfeit=true}r.closed=true;return send(200,{ok:true})}
+  if(action==="leave"){if(r.competition&&r.winner===null&&!r.draw){r.winner=1-side;r.forfeit=true}r.closed=true;if(r.competition)competitions.record(r);return send(200,{ok:true})}
   if(action==="spectator_consent"){if(r.closed)return send(409,{error:"Sala tancada"});r.spectatorConsent=r.spectatorConsent||[false,false];r.spectatorConsent[side]=m.allow===true;if(r.spectatorConsent.every(Boolean)&&!r.spectatorCode)r.spectatorCode=token().slice(0,12).toUpperCase();if(!r.spectatorConsent.every(Boolean))r.spectatorCode=null;return send(200,{state:publicState(r,side)})}
   if(action==="state")return send(200,{state:publicState(r,side)});
   if(r.closed)return send(409,{error:"La sala està tancada"});
@@ -124,7 +124,7 @@ function handle(req,res,pathname){
   if(action==="rematch"){
    if(r.competition)return send(409,{error:"Torna al torneig per a la següent partida"});
    if(!(r.winner!==null||r.draw)||m.epoch!==r.epoch)return send(409,{error:"La partida encara no ha acabat"});
-   r.rematch[side]=true;if(r.rematch.every(Boolean)){reset(r,true);r.seen.reverse();r.names.reverse()}
+   r.rematch[side]=true;if(r.rematch.every(Boolean)){reset(r,true);r.seen.reverse();r.names.reverse();r.spectatorConsent=[false,false];r.spectatorCode=null}
    return send(200,{state:publicState(r,r.tokens.indexOf(m.token))});
   }
   if(m.epoch!==undefined&&m.epoch!==r.epoch||r.epoch>0&&m.epoch===undefined)return send(409,{error:"Ronda antiga; recupera l’estat"});
@@ -141,7 +141,7 @@ function handle(req,res,pathname){
     if(!shape(r.kind,m.move)||!rules.move(r.game,m.move))return send(400,{error:"Moviment no vàlid"});
     r.winner=r.game.winner;r.draw=r.game.draw;
    }
-   r.moves.push(m.move);r.turn=1-side;return send(200,{state:publicState(r,side)});
+   r.moves.push(m.move);r.turn=1-side;if(r.competition&&(r.winner!==null||r.draw))competitions.record(r);return send(200,{state:publicState(r,side)});
   }
   return send(404,{error:"Acció desconeguda"});
  }catch(e){return send(400,{error:"Petició incorrecta"})}
