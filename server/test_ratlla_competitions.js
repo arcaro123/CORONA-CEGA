@@ -89,7 +89,11 @@ const assert=require("node:assert/strict"),http=require("node:http"),rt=require(
   try{
    let st=(await ok("state",human)).state;assert.deepEqual(st.bots,[false,true]);assert.equal(st.clock.phase,"play");
    st=(await ok("move",{...human,epoch:0,revision:0,move:3})).state;assert.equal(st.revision,1);
-   botNow+=600;st=(await ok("state",human)).state;assert.equal(st.revision,2);assert.equal(st.turn,0);
+   botNow+=310000;st=(await ok("state",human)).state;assert.equal(st.revision,2);assert.equal(st.turn,0);
+   assert.equal(st.winner,null,"AI must not lose because no one polled its turn");
+   assert.equal(st.clock.remaining[1],299500);
+   const watcher=(await ok("spectator_consent",{...human,allow:true})).state.spectatorCode;
+   assert.equal(watcher.length,12);assert.equal((await ok("spectator_state",{spectatorCode:watcher})).state.revision,2);
    assert.equal((await ok("state",human)).state.revision,2);
    await ok("leave",human);
    assert.equal((await ok("tournament_state",botAuth)).tournament.champion[0],1);
