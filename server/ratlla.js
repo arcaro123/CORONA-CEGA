@@ -55,9 +55,9 @@ function stMove(r,side,m){
  return true;
 }
 function publicState(r,side){
- const out={code:r.code,kind:r.kind,side,joined:!!r.tokens[1],turn:r.turn,revision:r.moves.length,ready:r.ready,winner:r.winner,draw:r.draw,closed:r.closed,epoch:r.epoch,rematch:r.rematch,names:r.names||["Jugador 1","Jugador 2"],lobby:r.lobby===true,started:r.started!==false,consent:r.consent||[false,false],proposal:r.proposal||null,online:r.seen.map(t=>Date.now()-t<15000)};
+ const out={code:r.code,kind:r.kind,side,joined:!!r.tokens[1],turn:r.turn,revision:r.moves.length,ready:r.ready,winner:r.winner,draw:r.draw,closed:r.closed,epoch:r.epoch,rematch:r.rematch,names:r.names||["Jugador 1","Jugador 2"],lobby:r.lobby===true,started:r.started!==false,consent:r.consent||[false,false],proposal:r.proposal||null,competition:!!r.competition,spectatorConsent:r.spectatorConsent||[false,false],spectatorCode:r.spectatorConsent?.every(Boolean)?r.spectatorCode:null,online:r.seen.map(t=>Date.now()-t<15000)};
  if(r.kind==="stratego"){
-  out.board=r.board.map((a,i)=>a?[a[0],a[0]===side||r.known.has(i)||r.winner!==null?a[1]:-1]:null);
+  out.board=r.board.map((a,i)=>a?[a[0],side>=0&&(a[0]===side||r.winner!==null)||r.known.has(i)?a[1]:-1]:null);
   out.captured=r.captured;out.event=r.event;out.last=r.moves.at(-1)||null;
  }else out.moves=r.moves;
  return out;
@@ -68,12 +68,19 @@ function shape(kind,m){
  if(kind==="morris")return Array.isArray(m)&&m.length===2&&(m[0]===null||Number.isInteger(m[0])&&m[0]>=0&&m[0]<24)&&Number.isInteger(m[1])&&m[1]>=0&&m[1]<24;
  return Array.isArray(m)&&m.length===(kind==="chess"?4:3)&&m.every(Number.isInteger)&&Math.abs(m[0])<81&&m[1]>=0&&m[1]<(kind==="chess"?64:81)&&m.slice(2).every(x=>x>=0&&x<=14);
 }
+function roomCode(map,bytes=3){let code;do{code=crypto.randomBytes(bytes).toString("hex").toUpperCase()}while(map.has(code));return code}
+const competitions=require("./ratlla_competitions.js")({token,codeFor:m=>roomCode(m,4),getRoom:c=>rooms.get(c),removeRoom:c=>rooms.delete(c),createMatch(t,m){
+ if(rooms.size>=200)throw Error("capacity");
+ const r={code:roomCode(rooms),kind:m.kind,tokens:[token(),token()],touched:Date.now(),names:[t.players[m.a].name,t.players[m.b].name],lobby:false,started:true,consent:[true,true],proposal:null,seen:[Date.now(),Date.now()],competition:true};
+ reset(r);rooms.set(r.code,r);return r
+}});
+function spectatorView(r){const s=publicState(r,-1);delete s.side;delete s.event;return s}
 function handle(req,res,pathname){
  if(!pathname.startsWith("/ratlla/"))return false;
  const headers={"content-type":"application/json","cache-control":"no-store","access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"Content-Type"};
  const send=(status,obj)=>{res.writeHead(status,headers);res.end(JSON.stringify(obj))};
  if(req.method==="OPTIONS"){res.writeHead(204,headers);res.end();return true}
- if(pathname==="/ratlla/health"&&req.method==="GET"){send(200,{ok:true,protocol:1,features:["resume","rematch","rules","invite","lobby_v2"]});return true}
+ if(pathname==="/ratlla/health"&&req.method==="GET"){send(200,{ok:true,protocol:1,features:["resume","rematch","rules","invite","lobby_v2","competitions_v1","spectators_v1"]});return true}
  if(req.method!=="POST"){send(405,{error:"Mètode no disponible"});return true}
  let body="",aborted=false;
  req.on("data",chunk=>{if(aborted)return;body+=chunk;if(body.length>16000){aborted=true;send(413,{error:"Petició massa gran"});}});
@@ -84,6 +91,8 @@ function handle(req,res,pathname){
   for(const [c,r] of rooms)if(now-r.touched>TTL)rooms.delete(c);
   for(const [id,v] of requests)if(now-v.time>TTL||!rooms.has(v.code))requests.delete(id);
   const action=pathname.slice(8);
+  if(action.startsWith("tournament_")){const result=competitions.handle(action,m);return send(result.status,result.body)}
+  if(action==="spectator_state"){const r=[...rooms.values()].find(r=>r.spectatorCode&&r.spectatorCode===m.spectatorCode&&r.spectatorConsent?.every(Boolean));return r?send(200,{state:spectatorView(r)}):send(404,{error:"Espectador no disponible"})}
   const rid=requestKey(m);
   if((action==="create"||action==="join")&&rid&&requests.has(rid)){const old=requests.get(rid),r=rooms.get(old.code),side=r.tokens.indexOf(old.token);if(side>=0&&old.action===action&&old.kind===m.kind&&old.inputCode===String(m.code||"").toUpperCase())return send(200,{token:old.token,state:publicState(r,side)})}
   if(action==="create"){
@@ -100,7 +109,8 @@ function handle(req,res,pathname){
   }
   const side=r.tokens.indexOf(m.token);if(side<0||!m.token)return send(403,{error:"Accés no vàlid"});
   r.touched=now;r.seen[side]=now;
-  if(action==="leave"){r.closed=true;return send(200,{ok:true})}
+  if(action==="leave"){if(r.competition&&r.winner===null&&!r.draw){r.winner=1-side;r.forfeit=true}r.closed=true;return send(200,{ok:true})}
+  if(action==="spectator_consent"){if(r.closed)return send(409,{error:"Sala tancada"});r.spectatorConsent=r.spectatorConsent||[false,false];r.spectatorConsent[side]=m.allow===true;if(r.spectatorConsent.every(Boolean)&&!r.spectatorCode)r.spectatorCode=token().slice(0,12).toUpperCase();if(!r.spectatorConsent.every(Boolean))r.spectatorCode=null;return send(200,{state:publicState(r,side)})}
   if(action==="state")return send(200,{state:publicState(r,side)});
   if(r.closed)return send(409,{error:"La sala està tancada"});
   if(r.lobby&&!r.started){
@@ -112,6 +122,7 @@ function handle(req,res,pathname){
   }
   if(r.closed||!r.tokens[1])return send(409,{error:"Espera el rival"});
   if(action==="rematch"){
+   if(r.competition)return send(409,{error:"Torna al torneig per a la següent partida"});
    if(!(r.winner!==null||r.draw)||m.epoch!==r.epoch)return send(409,{error:"La partida encara no ha acabat"});
    r.rematch[side]=true;if(r.rematch.every(Boolean)){reset(r,true);r.seen.reverse();r.names.reverse()}
    return send(200,{state:publicState(r,r.tokens.indexOf(m.token))});
