@@ -94,6 +94,19 @@ const assert=require("node:assert/strict"),http=require("node:http"),rt=require(
    await ok("leave",human);
    assert.equal((await ok("tournament_state",botAuth)).tournament.champion[0],1);
   }finally{Date.now=oldNow}
+  const mixed=await ok("tournament_create",{format:"league",count:3,games:["c4"],botCount:2,name:"Human"});
+  const mixedAuth={tournament:mixed.tournament.code,tournamentToken:mixed.token};
+  await ok("tournament_ready",{...mixedAuth,ready:true});await ok("tournament_start",mixedAuth);
+  const oldNow2=Date.now;let simNow=oldNow2();Date.now=()=>simNow;
+  try{
+   let state;
+   for(let i=0;i<45;i++){simNow+=600;state=(await ok("tournament_state",mixedAuth)).tournament;if(state.matches.find(m=>m.a===1&&m.b===2).result)break}
+   const automatic=state.matches.find(m=>m.a===1&&m.b===2);
+   assert.ok(automatic.result,"AI versus AI match must finish without a human joining");
+   assert.equal(state.matches.filter(m=>m.result).length,1);
+   const humanMatch=(await ok("tournament_match",{...mixedAuth,match:0})).match;
+   assert.ok(humanMatch.token);
+  }finally{Date.now=oldNow2}
   const host=await ok("create",{kind:"stratego"}),guest=await ok("join",{kind:"stratego",code:host.state.code});const x={code:host.state.code,token:host.token},y={code:host.state.code,token:guest.token};
   const counts=[1,1,8,5,4,4,4,3,2,1,1,6],ranks=counts.flatMap((n,i)=>Array(n).fill(i));
   for(const [side,p] of [x,y].entries())await ok("setup",{...p,items:ranks.map((rank,i)=>[(side===0?6:0)+Math.floor(i/10),i%10,rank])});
