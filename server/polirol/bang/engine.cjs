@@ -72,14 +72,22 @@ function factory(random){
   settle(s);
  }
  const canRescue=(s,p)=>living(s).length>2&&p.hand.some(c=>c.k==='beer')||p.char==='sid'&&p.hand.length>=2;
+ function lossAbility(s,to,from,n){
+  const p=s.p[to];
+  if(p.char==='bart')draw(s,to,n);
+  if(p.char==='gringo'&&from!==to&&s.p[from]){
+   const hand=s.p[from].hand;
+   for(let i=0;i<n&&hand.length;i++)p.hand.push(hand.splice(Math.floor(random()*hand.length),1)[0]);
+  }
+ }
  function hurt(s,to,from,n,continuation){
   const p=s.p[to];p.hp-=n;log(s,p.name+' perd '+n+(n===1?' vida.':' vides.'));
-  if(p.char==='bart')draw(s,to,n);
-  if(p.char==='gringo'&&s.p[from]){const hand=s.p[from].hand;for(let i=0;i<n&&hand.length;i++)p.hand.push(hand.splice(Math.floor(random()*hand.length),1)[0])}
+  // DV Games FAQ Q17: a lethal hit must be rescued from cards already held.
+  // Once alive again, the character still gets the benefit for the loss.
   if(p.hp<=0){
-   if(canRescue(s,p)){s.q={kind:'dying',to,from,continuation};return}
+   if(canRescue(s,p)){s.q={kind:'dying',to,from,damage:n,continuation};return}
    eliminate(s,to,from);
-  }
+  }else lossAbility(s,to,from,n);
   resume(s,continuation);
  }
  function check(s,seat,wants,t){
@@ -175,7 +183,7 @@ function factory(random){
   burn(s,p,c);
   if(k==='bang'){p.shot=true;attack(s,'bang',seat,[a.target]);return}
   if(k==='gatling'||k==='indians'){attack(s,k,seat,order(s,seat));return}
-  if(k==='duel'){s.q={kind:'duel',from:seat,to:a.target};return}
+  if(k==='duel'){s.q={kind:'duel',origin:seat,from:seat,to:a.target};return}
   if(k==='panic'){p.hand.push(removed);return}
   if(k==='cat'){s.trash.push(removed);return}
   if(k==='beer'){heal(p);return}
@@ -217,7 +225,7 @@ function factory(random){
    else if(a.type==='rescue'&&c?.k==='beer'&&living(s).length>2){burn(s,p,c);heal(p);log(s,p.name+' recupera una vida amb cervesa.')}
    else if(a.type==='pass'){eliminate(s,seat,q.from);resume(s,q.continuation);return}
    else err('Prova de recuperar vida o accepta l’eliminació.');
-   if(p.hp>0)resume(s,q.continuation);
+   if(p.hp>0){lossAbility(s,seat,q.from,q.damage);resume(s,q.continuation)}
    else if(!canRescue(s,p)){eliminate(s,seat,q.from);resume(s,q.continuation)}
    return;
   }
@@ -234,7 +242,12 @@ function factory(random){
    if(!q.needed)resume(s,cont);return;
   }
   if(q.kind==='duel'){
-   if(a.type==='pass'){hurt(s,seat,q.from,1,null);return}
+   if(a.type==='pass'){
+    // DV Games FAQ Q21/Q23: the starter remains the source of the Duel;
+    // returning a Bang changes the next responder, not its attribution.
+    const initiator=q.origin??q.from;
+    hurt(s,seat,initiator===seat?null:initiator,1,null);return;
+   }
    if(a.type!=='defend'||!c||!responds(p,c,'bang'))err('Respon al duel amb un Bang!, o cedeix.');
    burn(s,p,c);log(s,p.name+' respon al duel.');[q.from,q.to]=[q.to,q.from];
   }

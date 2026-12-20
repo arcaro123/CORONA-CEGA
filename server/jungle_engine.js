@@ -100,7 +100,8 @@ function drawThreat(s,forced=null){if(!ready(s))return;const live=s.tiles.filter
 function advance(s){if(s.status!=='playing'||s.rescue.length)return;while(s.pendingThreat>0&&ready(s)){s.pendingThreat--;drawThreat(s)}if(ready(s)){s.turn=(s.turn+1)%s.players.length;if(!s.turn)s.round++;s.actions=4;s.flown=false;note(s,'Torn de '+roles[current(s).role].name+'.','turn')}}
 function rescueTargets(s){const r=s.rescue[0];return !r?[]:r.exits.length?r.exits:s.tiles.filter(t=>!t.gone).map(t=>t.id)}
 function rescue(s,id){const r=s.rescue[0];if(s.status!=='playing'||!r||!rescueTargets(s).includes(id))return false;const p=s.players[r.player];if(!r.exits.length){const i=p.gear.indexOf('Propulsor');if(i<0)return false;p.gear.splice(i,1)}p.tile=id;s.rescue.shift();note(s,'Explorador evacuat.','good',{event:'rescue',tiles:[id]});advance(s);return true}
-function threatCount(s){return Math.min(5,1+Math.floor(s.threat/2)+(s.players.length===2?0:1))}
+// Hard and Expert start at threat 2/3 and threat only increases.
+function threatCount(s){return Math.min(5,1+Math.floor(s.threat/2)+(s.players.length>2&&s.threat>=2?1:0))}
 function end(s){if(!ready(s))return false;s.actions=0;s.pendingThreat=threatCount(s);advance(s);return true}
 root.Jungle={W,N,types,roles,catalog,equipment,gearCards,create,at,tile,current,adj,neighbors,connected,slideTargets,pushTargets,targets,power,canEscape,hasConfig,hasMachine,webEdges,act,use,share,gearTargets,end,drawThreat,rescueTargets,rescue,threatCount};
 })(globalThis);

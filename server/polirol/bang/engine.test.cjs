@@ -70,6 +70,92 @@ function run(assert,test,get){
   a=api.act(a,2,{type:'pass'});assert.equal(a.q.to,3);
   a=api.act(a,3,{type:'pass'});assert.equal(a.q,null);inventory(a);
  });
+ function lethalFixture(api){
+  const s=normalize(fixture(api));
+  [s.p[0].role,s.p[1].role,s.p[2].role,s.p[3].role]=['outlaw','sheriff','outlaw','renegade'];
+  return s;
+ }
+ function emptyHand(s,seat){s.deck.push(...s.p[seat].hand);s.p[seat].hand=[]}
+ const fire=(api,s,from,to)=>{
+  const c=pickCard(s,'bang');s.p[from].hand.push(c);
+  return api.act(s,from,{type:'play',id:c.id,target:to});
+ };
+ test('FAQ Q17: Bart Cassidy cannot rescue himself with beer drawn from the lethal hit',()=>{
+  const api=get(),s=lethalFixture(api);
+  s.p[3].char='bart';s.p[3].hp=1;emptyHand(s,3);
+  const beer=pickCard(s,'beer');s.deck.push(beer);
+  const before=fire(api,s,0,3);
+  const after=api.act(before,3,{type:'pass'});
+  assert.equal(after.p[3].dead,true);
+  assert.equal(after.q,null);
+  assert.equal(after.deck.at(-1).id,beer.id);
+  inventory(after);
+ });
+ test('FAQ Q17: El Gringo cannot use beer stolen as a result of a lethal hit',()=>{
+  const api=get(),s=lethalFixture(api);
+  s.p[3].char='gringo';s.p[3].hp=1;emptyHand(s,3);emptyHand(s,0);
+  const beer=pickCard(s,'beer');s.p[0].hand=[beer];
+  const before=fire(api,s,0,3);
+  const after=api.act(before,3,{type:'pass'});
+  assert.equal(after.p[3].dead,true);
+  assert.equal(after.q,null);
+  assert.equal(after.p[0].hand[0].id,beer.id);
+  inventory(after);
+ });
+ test('FAQ Q17: surviving with beer already held still triggers Bart and El Gringo loss abilities',()=>{
+  const api=get();
+  for(const char of ['bart','gringo']){
+   const s=lethalFixture(api);s.p[3].char=char;s.p[3].hp=1;emptyHand(s,3);emptyHand(s,0);
+   const beer=pickCard(s,'beer'),reward=pickCard(s,'miss');
+   s.p[3].hand.push(beer);
+   if(char==='bart')s.deck.push(reward);else s.p[0].hand.push(reward);
+   const before=api.act(fire(api,s,0,3),3,{type:'pass'});
+   assert.equal(before.q.kind,'dying');assert.deepEqual(before.p[3].hand.map(c=>c.id),[beer.id]);
+   const after=api.act(before,3,{type:'rescue',id:beer.id});
+   assert.equal(after.p[3].hp,1);assert.equal(after.p[3].dead,false);
+   assert.deepEqual(after.p[3].hand.map(c=>c.id),[reward.id]);
+   inventory(after);
+  }
+ });
+ test('FAQ Q23: defeating an outlaw who initiated the Duel does not pay a reward',()=>{
+  const api=get(),s=lethalFixture(api);
+  s.p[0].hp=1;emptyHand(s,0);
+  const duel=pickCard(s,'duel'),bang=pickCard(s,'bang');
+  s.p[0].hand.push(duel);s.p[1].hand.push(bang);
+  let next=api.act(s,0,{type:'play',id:duel.id,target:1});
+  next=api.act(next,1,{type:'defend',id:bang.id});
+  const handSize=next.p[1].hand.length;
+  next=api.act(next,0,{type:'pass'});
+  assert.equal(next.p[0].dead,true);
+  assert.equal(next.turn,1);
+  assert.equal(next.p[1].hand.length,handSize+2);
+  assert.ok(!next.log.some(line=>line.includes('roba tres cartes per haver eliminat')));
+  inventory(next);
+ });
+ test('FAQ Q21: El Gringo cannot steal when he initiated the Duel and loses',()=>{
+  const api=get(),s=lethalFixture(api);
+  s.p[0].char='gringo';s.p[0].hp=2;emptyHand(s,0);
+  const duel=pickCard(s,'duel'),bang=pickCard(s,'bang');
+  s.p[0].hand.push(duel);s.p[1].hand.push(bang);
+  let next=api.act(s,0,{type:'play',id:duel.id,target:1});
+  assert.ok(!('origin' in api.view(next,2).waiting));
+  next=api.act(next,1,{type:'defend',id:bang.id});
+  const handSize=next.p[1].hand.length;
+  next=api.act(next,0,{type:'pass'});
+  assert.equal(next.p[0].hp,1);assert.equal(next.p[0].hand.length,0);
+  assert.equal(next.p[1].hand.length,handSize);
+  inventory(next);
+ });
+ test('Duel starter still gains elimination reward when the target loses',()=>{
+  const api=get(),s=lethalFixture(api);
+  s.p[2].hp=1;emptyHand(s,2);
+  const duel=pickCard(s,'duel');s.p[0].hand.push(duel);
+  const uh=api.act(s,0,{type:'play',id:duel.id,target:2}),before=uh.p[0].hand.length;
+  const after=api.act(uh,2,{type:'pass'});
+  assert.equal(after.p[2].dead,true);
+  assert.equal(after.p[0].hand.length,before+3);
+  inventory(after);
+ });
  test('simulate complete matches with authoritative projection / card conservation after every move',()=>{
   let completed=0,stepsTotal=0;
   for(let n=4;n<=7;n++)for(let seed=1;seed<=9;seed++){
