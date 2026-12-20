@@ -44,10 +44,11 @@ function service(E,random,ranked,identify=x=>x,now=()=>Date.now()){
  return {receive,disconnect,tick:()=>{for(let r of rooms.values())expire(r)}}
 }
 const ratlla=require("./ratlla.js");
+const polirol=require("./polirol/rooms.cjs").makeRooms(["bang","carcassonne","risk"].map(id=>require("./polirol/"+id+"/engine.cjs")));
 const assets={"/":"index.html","/index.html":"index.html","/engine.js":"engine.js","/extras.js":"extras.js","/catan.html":"catan.html","/catan-engine.js":"catan-engine.js","/catan-realistic-assets.js":"catan-realistic-assets.js","/catan-preview.svg":"catan-preview.svg"};
 const server=http.createServer((req,res)=>{
  let pathname;try{pathname=new URL(req.url,"http://localhost").pathname}catch{res.writeHead(400);return res.end()}
- if(ratlla.handle(req,res,pathname))return;
+ if(polirol.handle(req,res,pathname)||ratlla.handle(req,res,pathname))return;
  if(req.method!=="GET"&&req.method!=="HEAD"){res.writeHead(405,{"Allow":"GET, HEAD"});return res.end()}
  if(pathname==="/health"){res.writeHead(200,{"content-type":"application/json","cache-control":"no-store"});return res.end(req.method==="HEAD"?undefined:JSON.stringify({ok:true,service:"corona-cega",protocol:1}))}
  if(pathname==="/online-config.js"){res.writeHead(200,{"content-type":"application/javascript; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"});return res.end(req.method==="HEAD"?undefined:'window.CORONA_ONLINE_SAME_ORIGIN=true;')}

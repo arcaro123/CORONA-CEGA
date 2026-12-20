@@ -3,7 +3,8 @@
   "version": "1.5.0",
   "private": true,
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+    "test:polirol": "node --test polirol/rooms.test.cjs polirol/*/engine.test.cjs"
   },
   "engines": {
     "node": ">=20"
