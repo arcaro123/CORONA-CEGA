@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "start": "node index.js",
-    "test:polirol": "node --test polirol/rooms.test.cjs polirol/*/engine.test.cjs"
+    "test:polirol": "node --test polirol/*.test.cjs polirol/*/engine.test.cjs catan-idle.test.js test_polirol_legacy_idle.js"
   },
   "engines": {
     "node": ">=20"

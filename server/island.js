@@ -5,10 +5,41 @@ module.exports=function islandService(I,random,now=()=>Date.now()){
  const error=(c,msg,code='invalid')=>send(c,{kind:'error',msg,code});
  const nickname=(v)=>typeof v==='string'?Array.from(v.normalize('NFKC').replace(/[\p{Cc}\p{Cf}]/gu,'').trim().replace(/\s+/gu,' ')).slice(0,20).join(''):'';
  const nameTaken=(r,name,i=-1)=>!!name&&r.seats.some((p,j)=>j!==i&&p.name&&p.name.toLocaleLowerCase()===name.toLocaleLowerCase());
- function clean(){for(const [code,r] of rooms)if(now()-r.last>lifetime||(!r.state&&r.seats.every(p=>!p.client)&&now()-r.last>600000)){rooms.delete(code);for(const p of r.seats)if(p.client){p.client.island=null;error(p.client,'La sala ha caducat.','expired')}}}
+const idleOwner=r=>{
+ if(!r.grouped)return -1;
+ if(!r.state)return r.seats.length?0:-1;
+ if(r.state.status!=='playing')return -1;
+ const disconnected=r.seats.findIndex(p=>!p.client);
+ if(disconnected>=0)return disconnected;
+ return r.state.rescue[0]??(r.seats.some((_,i)=>r.state.players[i]?.hand.length>5)?r.state.players.findIndex(p=>p.hand.length>5):r.state.turn);
+};
+function idleUpdate(r,acted=-1){
+ const owner=idleOwner(r),key=owner<0?'':(r.state?'play:':'lobby:')+owner;
+ if(key!==r.idleKey||owner>=0&&acted===owner){r.idleKey=key;r.idleAt=now();r.idleWarned=false}
+ return owner;
+}
+function idleView(r,i){
+ const owner=idleOwner(r);
+ return owner<0?null:{seat:owner,yours:owner===i,connected:!!r.seats[owner]?.client,remaining:Math.max(0,120000-(now()-r.idleAt)),warning:!!r.idleWarned};
+}
+function idleTick(r){
+ if(!r.state)return false;
+ const owner=idleUpdate(r);
+ if(owner<0)return false;
+ const elapsed=now()-r.idleAt;
+ if(elapsed>=120000){
+  r.state.status='lost';
+  r.state.reason=r.seats[owner]?.client?'L’expedició ha acabat per inactivitat.':'L’expedició ha acabat perquè un jugador no s’ha reconnectat.';
+  r.state.eventSeq++;r.state.log.unshift(r.state.reason);
+  r.version++;broadcast(r);return true;
+ }
+ if(elapsed>=90000&&!r.idleWarned){r.idleWarned=true;broadcast(r)}
+ return false;
+}
+ function clean(){for(const [code,r] of rooms)if((idleTick(r),now()-r.last>lifetime)||(!r.state&&r.seats.every(p=>!p.client)&&now()-r.last>600000)){rooms.delete(code);for(const p of r.seats)if(p.client){p.client.island=null;error(p.client,'La sala ha caducat.','expired')}}}
  function detach(c){if(!c.island)return;const {r,i}=c.island;if(r.seats[i]?.client===c){r.seats[i].client=null;r.seats[i].ready=false;r.last=now();c.island=null;broadcast(r)}else c.island=null}
- function view(r,i){let state=null;if(r.state){const {deck,flood,floodDiscard,discard,rng,...visible}=r.state;state=visible}return {kind:'state',code:r.code,seat:i,count:r.count,difficulty:r.difficulty,host:i===0,version:r.version,match:r.match,paused:!!r.state&&r.state.status==='playing'&&r.seats.some(p=>!p.client),seats:r.seats.map((p,j)=>({name:p.name||'Jugador '+(j+1),role:p.role,online:!!p.client,ready:!!p.ready})),state,chat:r.chat}}
- function broadcast(r){r.seats.forEach((p,i)=>{if(p.client)send(p.client,view(r,i))})}
+ function view(r,i){let state=null;if(r.state){const {deck,flood,floodDiscard,discard,rng,...visible}=r.state;state=visible}return {kind:'state',code:r.code,seat:i,count:r.count,difficulty:r.difficulty,host:i===0,version:r.version,match:r.match,idle:idleView(r,i),paused:!!r.state&&r.state.status==='playing'&&r.seats.some(p=>!p.client),seats:r.seats.map((p,j)=>({name:p.name||'Jugador '+(j+1),role:p.role,online:!!p.client,ready:!!p.ready})),state,chat:r.chat}}
+ function broadcast(r){idleUpdate(r);r.seats.forEach((p,i)=>{if(p.client)send(p.client,view(r,i))})}
  function attach(c,r,i){if(c.island?.r!==r||c.island.i!==i)detach(c);const p=r.seats[i];if(p.client&&p.client!==c){p.client.island=null;error(p.client,'Sessió oberta en un altre dispositiu.','replaced')}p.client=c;c.island={r,i};r.last=now();send(c,{kind:'joined',code:r.code,seat:i,token:p.token});broadcast(r)}
  function receive(c,m){
   clean();if(!m||typeof m.kind!=='string')return error(c,'Petició invàlida.');
@@ -18,7 +49,7 @@ module.exports=function islandService(I,random,now=()=>Date.now()){
    if(rooms.size>=100)return error(c,'Servidor ple.');
    if(![2,3,4].includes(m.count)||![0,1,2,3].includes(m.difficulty))return error(c,'Configuració invàlida.');
    let code;do{code=random().slice(0,8).toUpperCase()}while(rooms.has(code));
-   const r={code,count:m.count,difficulty:m.difficulty,seats:[{name:nickname(m.name),role:null,token:random(),client:null,ready:false}],state:null,chat:[],last:now(),version:0,match:0};
+   const r={code,count:m.count,difficulty:m.difficulty,seats:[{name:nickname(m.name),role:null,token:random(),client:null,ready:false}],state:null,chat:[],last:now(),version:0,match:0,grouped:m.grouped===true,idleKey:'',idleAt:now(),idleWarned:false};
    rooms.set(code,r);return attach(c,r,0);
   }
   if(m.kind==='island_join'||m.kind==='island_resume'){
@@ -46,7 +77,7 @@ module.exports=function islandService(I,random,now=()=>Date.now()){
   if(m.kind==='island_ready'){if(r.state?.status==='playing'||r.seats[i].role===null)return error(c,'Tria explorador abans de preparar-te.');r.seats[i].ready=m.ready===true;return broadcast(r)}
   if(m.kind==='island_start'||m.kind==='island_rematch'){
    if(i!==0||(m.kind==='island_start'?!!r.state:!r.state||r.state.status==='playing')||r.seats.length!==r.count||r.seats.some(p=>!p.client||p.role===null||!p.ready))return error(c,'Tots els jugadors han d’estar connectats, amb explorador i preparats.');
-   r.state=I.create(r.count,r.difficulty,Math.random,r.seats.map(p=>p.role));r.seats.forEach(p=>p.ready=false);r.match++;r.version++;return broadcast(r)
+   r.state=I.create(r.count,r.difficulty,Math.random,r.seats.map(p=>p.role));r.seats.forEach(p=>p.ready=false);r.match++;r.version++;idleUpdate(r,0);return broadcast(r)
   }
   if(m.kind==='island_chat'){
    const msg=typeof m.text==='string'?m.text.trim().slice(0,200):'';if(!msg)return;
@@ -67,7 +98,7 @@ module.exports=function islandService(I,random,now=()=>Date.now()){
    else if(['move','shore','fly','navigate','give'].includes(kind)&&Number.isInteger(m.id))ok=I.act(s,kind,m.id,m.extra);
   }
   if(!ok)return error(c,'Acció no permesa en aquest moment.');
-  I.advance(s);r.version++;broadcast(r);
+  I.advance(s);r.version++;idleUpdate(r,i);broadcast(r);
  }
  return {receive,disconnect:detach,tick:clean};
 };
