@@ -1,7 +1,10 @@
-function engine(){
+function engine(rules=3){
  const types=["Rei","Hereu","Cavaller","Espia","Camperol","Assassí"],symbols=["♚","♙","♞","◉","♟","✦"];
  const roster=[1,1,1,1,2,2,2,3,3,4,4,4,4,5];
- const matrix=[[0,0,1,0,0,0],[0,0,0,0,0,1],[1,0,1,1,1,1],[0,0,0,1,1,1],[0,1,0,0,1,1],[1,1,1,1,1,1]];
+ // Les partides desades abans de la revisió 3 mantenen la seva matriu.
+ const matrix=rules<3
+  ?[[0,0,1,0,0,0],[0,0,0,0,0,1],[1,0,1,1,1,1],[0,0,0,1,1,1],[0,1,0,0,1,1],[1,1,1,1,1,1]]
+  :[[1,0,1,0,0,0],[0,0,0,0,0,1],[1,0,1,1,1,1],[0,0,0,1,0,1],[0,1,0,1,1,1],[1,1,1,1,1,1]];
  const W=9,H=13,doors=[54,62],walls=new Set([36,44,45,46,52,53,63,64,70,71,72,80]);
  const orth=[[1,0],[-1,0],[0,1],[0,-1]],diag=[[1,1],[1,-1],[-1,1],[-1,-1]];
  const home=(i,s)=>Number.isInteger(i)&&i>=0&&i<W*H&&(s===0?i>=W*(H-3):i<W*3);
@@ -11,7 +14,7 @@ function engine(){
  function rays(board,i,dirs,limit){let result=[];for(let [dx,dy] of dirs)for(let n=1;n<=limit;n++){let x=i%W+dx*n,y=Math.floor(i/W)+dy*n;if(x<0||x>=W||y<0||y>=H)break;let j=y*W+x;if(walls.has(j))break;result.push(j);if(board[j])break}return result}
  function destinations(board,i,t){if(t===3)return [...rays(board,i,orth,2),...rays(board,i,diag,1)];return rays(board,i,t===2?diag:t===4||t===5?[...orth,...diag]:orth,1)}
  function adj(i){return rays([],i,orth,1)}
- function fresh(){return {rules:2,board:Array(W*H).fill(null),turn:0,round:0,quiet:0,crowned:[false,false],renounced:[0,0],pool:[Array(6).fill(0),Array(6).fill(0)],winner:null,reason:"",log:[],dead:[Array(6).fill(0),Array(6).fill(0)],reveal:null}}
+ function fresh(){return {rules,board:Array(W*H).fill(null),turn:0,round:0,quiet:0,crowned:[false,false],renounced:[0,0],pool:[Array(6).fill(0),Array(6).fill(0)],winner:null,reason:"",log:[],dead:[Array(6).fill(0),Array(6).fill(0)],reveal:null}}
  function piece(s,t,id){return {s,t,id,known:false,maybe:false,possible:[1,2,3,4,5],motion:{orth:0,diag:0,long:0,forward:0,towardGate:0}}}
  function setup(g,s,positions){if(positions.length!==roster.length||new Set(positions.map(v=>v.i)).size!==roster.length||positions.some(v=>!home(v.i,s)))throw Error("Desplegament invàlid");let left=roster.slice();for(let v of positions){let k=left.indexOf(v.t);if(k<0)throw Error("Categoria invàlida");left.splice(k,1)}if(left.length)throw Error("Falten fitxes");positions.forEach((v,k)=>g.board[v.i]=piece(s,v.t,s+"-"+k))}
  function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -55,7 +58,7 @@ function engine(){
    if(a.kind==="crown")return 10-distance[a.i]*1.7-risk(a.i,0)*24;
    if(a.kind==="convert")return 4+(a.t===5?2:0)-risk(a.i,a.t)*3;
    let q=v.board[a.j],progress=distance[a.i]-distance[a.j];
-   if(t===0&&doors.includes(a.j)&&(!q||q.t===2))return 1000;
+   if(t===0&&doors.includes(a.j)&&(!q||q.t!==null&&matrix[t][q.t]))return 1000;
    let base=q?possible(q).reduce((z,[u,w])=>z+w*(matrix[t][u]?(u===0?90:value[u]+2):g.rules===1?(matrix[u][t]?-(t===0?100:value[t]+2):-.8):((q.t===null?1.8:-4)-(matrix[u][t]&&destinations(v.board,a.j,u).includes(a.i)?(t===0?95:value[t]+3):0))),0):(t===0?8:t===1&&!v.crowned[s]?2.5:1.1)*progress;
    if(!q)base+=(risk(a.i,t)-risk(a.j,t,a.i))*(t===0?25:2.5);
    if(!q&&t!==0){let enemyPressure=v.board.reduce((z,e,k)=>z+(e&&e.s!==s?possible(e).reduce((a,[u,w])=>a+(u===0?w*Math.max(0,6-distance[k]):0),0):0),0);
@@ -246,7 +249,7 @@ function strategic(){
    if(kind==="clear"||kind==="escort"||kind==="switch"){
     let blockers=[entry[gate],doors[gate]].filter(i=>b[i]&&b[i].s!==s);
     const target=blockers[0]??entry[gate],q=b[target];
-    const canClear=p=>fighter(p)||p.t>1&&q&&q.t!==null&&matrix[p.t][q.t];
+    const canClear=p=>q&&Number.isInteger(q.t)?p.t>1&&!!matrix[p.t][q.t]:fighter(p);
     assign("clear",[target,...adj(target)].filter(i=>i!==doors[gate]||blockers.includes(i)),canClear,3.1,oldId("clear"));
    }
    if(lead)assign("royal",[doors[gate]],p=>p.id===lead.p.id,royal?3.5:2.6,lead.p.id);
