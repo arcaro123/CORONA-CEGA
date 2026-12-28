@@ -5,14 +5,15 @@ function factory(random){
  const roles={sheriff:['Xèrif','Fes fora tots els bandolers i el renegat.'],deputy:['Ajudant','Protegeix el xèrif fins a vèncer els bandolers i el renegat.'],outlaw:['Bandoler','El teu bàndol guanya si cau el xèrif, tret que el renegat quedi sol.'],renegade:['Renegat','Sigues l’únic personatge que quedi en joc.']};
  const chars={
  bart:['Bart Cassidy',4,'Roba una carta per cada vida perduda.'],jack:['Black Jack',4,'Si la segona carta que robes a l’inici és vermella, en robes una més.'],
- janet:['Calamity Janet',4,'Pots fer servir Bang! com a Fallat!, o a l’inrevés.'],gringo:['El Gringo',3,'Roba una carta a qui et faci perdre una vida.'],
+ janet:['Calamity Janet',4,'Pots fer servir Bang! com a Fallat!, o a l’inrevés.'],gringo:['El Gringo',4,'Roba una carta a qui et faci perdre una vida.'],
  jesse:['Jesse Jones',4,'Pots robar la primera carta del torn a un rival.'],jour:['Jourdonnais',4,'Una prova de Barril extra contra Bang! i Gatling.'],
  kit:['Kit Carlson',4,'Tria dues de les tres cartes de dalt de la pila.'],lucky:['Lucky Duke',4,'En cada prova es revelen dues cartes; s’aplica la que et beneficia.'],
- paul:['Paul Regret',3,'Els rivals et veuen una posició més lluny.'],pedro:['Pedro Ramirez',4,'Pots agafar la primera carta del torn dels descarts.'],
+ paul:['Paul Regret',4,'Els rivals et veuen una posició més lluny.'],pedro:['Pedro Ramirez',4,'Pots agafar la primera carta del torn dels descarts.'],
  rose:['Rose Doolan',4,'Veus els rivals una posició més a prop.'],sid:['Sid Ketchum',4,'Descarta dues cartes per recuperar una vida.'],
  slab:['Slab the Killer',4,'Calen dues defenses contra els teus Bang!.'],suzy:['Suzy Lafayette',4,'Quan et quedes sense cartes, en robes una.'],
  sam:['Vulture Sam',4,'Recupera les cartes dels personatges eliminats.'],willy:['Willy the Kid',4,'Pots jugar diversos Bang! per torn.']
  };
+ const characterKeys=Object.freeze(Object.keys(chars));
  const kinds={
  bang:['Bang!','✦','Ataca un rival dins l’abast. Normalment un per torn.'],miss:['Fallat!','◇','Respon a un Bang! o a la Gatling.'],
  beer:['Cervesa','♥','Recupera una vida si queden més de dos participants.'],saloon:['Saloon','✚','Tots els supervivents recuperen una vida.'],
@@ -255,7 +256,16 @@ function factory(random){
  function create(players,options={}){
   if(!Array.isArray(players)||players.length<min||players.length>max||players.some(x=>typeof x!=='string'))err('Calen entre quatre i set participants.');
   const bag=shuffle(['sheriff','renegade','outlaw','outlaw',...(players.length>=5?['deputy']:[]),...(players.length>=6?['outlaw']:[]),...(players.length>=7?['deputy']:[])]);
-  const ch=shuffle(Object.keys(chars));
+  const selected=options.characters??Array(players.length).fill(null),reserved=new Set();
+  if(!Array.isArray(selected)||selected.length!==players.length)err('Cal una tria de personatge per participant.');
+  for(const key of selected){
+   if(key===null)continue;
+   if(!characterKeys.includes(key))err('Aquest personatge no és vàlid.');
+   if(reserved.has(key))err('Aquest personatge ja està reservat.');
+   reserved.add(key);
+  }
+  const remaining=shuffle(characterKeys.filter(key=>!reserved.has(key)));
+  const ch=selected.map(key=>key??remaining.shift());
   const s={p:players.map((name,i)=>{const hp=chars[ch[i]][1]+Number(bag[i]==='sheriff');return {name,char:ch[i],role:bag[i],hp,max:hp,dead:false,hand:[],table:[],shot:false}}),
    deck:shuffle(deck),trash:[],log:[],turn:0,turnNumber:0,q:null,winner:null,phase:'draw'};
   s.p.forEach((p,i)=>draw(s,i,p.max));begin(s,bag.indexOf('sheriff'));return s;
@@ -305,6 +315,6 @@ function factory(random){
    canSid:Boolean(me&&!me.dead&&!s.winner&&me.char==='sid'&&me.hp<me.max&&me.hand.length>=2&&(!q||ownQ&&q.kind==='dying'))
   };
  }
- return {id,title,min,max,create,act,view};
+ return {id,title,min,max,characterKeys,create,act,view};
 }
 module.exports={...factory(()=>require('node:crypto').randomInt(0,0x1000000)/0x1000000),createEngine:factory};

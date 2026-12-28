@@ -70,3 +70,26 @@ test('HTTP handler: CORS, availability, JSON, body bounds, and no caching',async
   assert.equal((await fetch(url,{method:'OPTIONS',headers:{origin}})).status,204);
  } finally {await new Promise(r=>http.close(r))}
 });
+
+test('BANG metadata, authenticated lobby picks and random fallback; other games have no new field',()=>{
+ const api=makeRooms(engines),{owner,players,send}=setups(api,engines[0]);
+ assert.deepEqual(api.metadata().games.map(x=>x.characterSelection),[true,undefined,undefined]);
+ assert.ok(players.every(room=>room.players.every(p=>p.character===null)));
+ const reserve=(i,character)=>send(i,{op:'character',character});
+ assert.throws(()=>api.dispatch({op:'character',code:owner.code,ticket:'A'.repeat(32),character:'paul'},'other'),{status:401,code:'ticket'});
+ for(const key of [undefined,{},[],false,0,'constructor','Paul Regret','paul '])assert.throws(()=>reserve(0,key),{status:400,code:'character'});
+ assert.equal(reserve(0,'paul').players[0].character,'paul');
+ assert.equal(reserve(0,'paul').revision,0);
+ assert.throws(()=>reserve(1,'paul'),{status:409,code:'character-taken'});
+ assert.equal(reserve(0,null).players[0].character,null);
+ reserve(1,'paul');reserve(0,'gringo');
+ const r=send(0,{op:'state'});assert.deepEqual(r.players.map(p=>p.character),['gringo','paul',null,null]);
+ assert.equal(r.view,undefined);
+ const live=send(0,{op:'start'});
+ assert.equal(live.view.p[0].character,'El Gringo');assert.equal(live.view.p[1].character,'Paul Regret');
+ assert.equal(new Set(live.view.p.map(p=>p.character)).size,4);
+ assert.throws(()=>reserve(0,null),{status:409,code:'started'});
+ const other=setups(api,engines[1]);
+ assert.ok(other.send(0,{op:'state'}).players.every(p=>!Object.hasOwn(p,'character')));
+ assert.throws(()=>other.send(0,{op:'character',character:null}),{status:400,code:'game'});
+});

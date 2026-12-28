@@ -20,7 +20,7 @@ function makeRooms(engines,{now=Date.now,allowLocal=process.env.POLIROL_ALLOW_LO
  for(const [id,g] of games)if(!GAME_IDS.includes(id)||typeof g.create!=='function'||typeof g.act!=='function'||typeof g.view!=='function'||!Number.isInteger(g.min)||!Number.isInteger(g.max)||g.min<2||g.max>8||g.min>g.max)throw TypeError('Invalid PoliRol game');
  const rooms=new Map(),lobbyQuota=new Map();
  const ACTIVE_TTL=12*60*60*1000,LOBBY_TTL=75*60*1000,ONLINE=22000;
- const metadata=()=>({ok:true,protocol:1,games:[...games.values()].map(({id,title,min,max})=>({id,title,min,max})),storage:'memory'});
+ const metadata=()=>({ok:true,protocol:1,games:[...games.values()].map(({id,title,min,max,characterKeys})=>({id,title,min,max,...(id==='bang'&&characterKeys?{characterSelection:true}:{})})),storage:'memory'});
  const sweep=t=>{
   for(const [key,r] of rooms)if(t-r.touched>(r.state?ACTIVE_TTL:LOBBY_TTL))rooms.delete(key);
   for(const [key,v] of lobbyQuota)if(t-v.since>60_000)lobbyQuota.delete(key);
@@ -46,7 +46,11 @@ function makeRooms(engines,{now=Date.now,allowLocal=process.env.POLIROL_ALLOW_LO
  const online=(s,t)=>s.seen!==null&&t-s.seen<ONLINE;
  const finished=s=>s&&(s.phase==='finished'||s.winner!==null&&s.winner!==undefined);
  function started(r,t){
-  r.state=r.game.create(r.seats.map(s=>s.name));r.idle=startIdle(r.state,t);r.revision++;
+  const names=r.seats.map(s=>s.name);
+  r.state=r.game.id==='bang'&&r.game.characterKeys
+   ?r.game.create(names,{characters:r.seats.map(s=>s.character??null)})
+   :r.game.create(names);
+  r.idle=startIdle(r.state,t);r.revision++;
  }
  function endRoom(r,event){
   if(r.termination||finished(r.state))return;
@@ -63,7 +67,7 @@ function makeRooms(engines,{now=Date.now,allowLocal=process.env.POLIROL_ALLOW_LO
   const index=r.seats.indexOf(seat);
   const out={ok:true,code:r.code,game:r.game.id,seat:index,host:seat===r.seats[0],capacity:r.capacity,revision:r.revision,started:r.state!==null,
    grouped:r.grouped===true, termination:r.termination??null,
-   players:r.seats.map(s=>({name:s.name,ready:s.ready,online:online(s,t)}))};
+   players:r.seats.map(s=>({name:s.name,ready:s.ready,online:online(s,t),...(r.game.id==='bang'&&r.game.characterKeys?{character:s.character??null}:{})}))};
   const idle=readIdle(r.idle,t);
   if(idle?.warning)out.idle={seat:idle.seat,name:r.seats[idle.seat].name,seconds:Math.ceil((idle.expiresAt-t)/1000)};
   if(r.state!==null&&since!==r.revision)out.view=r.game.view(r.state,index);
@@ -94,7 +98,7 @@ function makeRooms(engines,{now=Date.now,allowLocal=process.env.POLIROL_ALLOW_LO
    r.seats.push(seat);r.touched=t;
    return {...project(r,seat,t),ticket:seat.ticket};
   }
-  if(!['state','ready','start','act','leave','away'].includes(m.op))fail(400,'request','Acció desconeguda.');
+  if(!['state','ready','start','act','leave','away','character'].includes(m.op))fail(400,'request','Acció desconeguda.');
   const r=lookup(m.code),seat=findSeat(r,m.ticket),index=r.seats.indexOf(seat);
   seat.seen=t;r.touched=t;
   expire(r,t);
@@ -104,6 +108,15 @@ function makeRooms(engines,{now=Date.now,allowLocal=process.env.POLIROL_ALLOW_LO
     if(r.seats.every(s=>s.ready&&online(s,t)))started(r,t);
    }
    return project(r,seat,t,m.since)
+  }
+  if(m.op==='character'){
+   if(r.game.id!=='bang'||!r.game.characterKeys)fail(400,'game','Aquest joc no permet triar personatge.');
+   if(r.state||r.termination)fail(409,'started','La tria de personatges ja està tancada.');
+   const key=m.character;
+   if(key!==null&&!r.game.characterKeys.includes(key))fail(400,'character','Tria un personatge vàlid o deixa’l a l’atzar.');
+   if(key!==null&&r.seats.some(other=>other!==seat&&other.character===key))fail(409,'character-taken','Algú ja ha reservat aquest personatge.');
+   seat.character=key;
+   return project(r,seat,t);
   }
   if(m.op==='away'){seat.seen=null;return {ok:true}}
   if(m.op==='leave'){

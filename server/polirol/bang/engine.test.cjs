@@ -189,3 +189,25 @@ function run(assert,test,get){
  });
 }
 run(assert,test,(random=Math.random)=>engine.createEngine(random));
+
+test('character reservations precede random draws; former three-life characters start at four plus sheriff bonus',()=>{
+ const names=['A','B','C','D','E','F','G'], selected=[null,null,'gringo','paul',null,'rose',null];
+ const sheriffs=new Set();
+ for(let seed=0;seed<70;seed++){
+  let x=seed*1376312589|0;
+  const api=engine.createEngine(()=>((x=Math.imul(x,1664525)+1013904223|0)>>>0)/4294967296);
+  const state=api.create(names,{characters:selected});
+  assert.equal(new Set(state.p.map(p=>p.char)).size,names.length);
+  for(const [i,p] of state.p.entries()){
+   if(selected[i])assert.equal(p.char,selected[i]);
+   assert.equal(p.max,4+Number(p.role==='sheriff'));assert.equal(p.hp,p.max);
+   if(p.role==='sheriff')sheriffs.add(i);
+  }
+  assert.match(api.view(state,2).p[2].ability,/Roba una carta/);
+  assert.match(api.view(state,2).p[3].ability,/posició més lluny/);
+ }
+ assert.equal(sheriffs.size,7);
+ assert.throws(()=>engine.create(names,{characters:[null]}),/tria de personatge/);
+ assert.throws(()=>engine.create(names,{characters:[null,'paul','paul',null,null,null,null]}),/reservat/);
+ assert.throws(()=>engine.create(names,{characters:['constructor',null,null,null,null,null,null]}),/vàlid/);
+});

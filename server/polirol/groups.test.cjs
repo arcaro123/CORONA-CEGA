@@ -59,3 +59,21 @@ test('group memberships survive game launch and only host can cancel',()=>{
  assert.equal(f.rooms.dispatch({op:'state',...copy},'fixture').termination.type,'closed');
  assert.equal(f.send(0,'state').players.length,4);
 });
+
+test('grouped BANG reserves picks before auto-ready; old state-only clients still launch',()=>{
+ const f=fixture(4);
+ f.send(0,'launch',{game:'bang'});
+ const r=(i,op,extra={})=>f.rooms.dispatch({op,...f.send(i,'state').match.roomTicket,...extra},'fixture');
+ const a=r(0,'character',{character:'gringo'});assert.equal(a.grouped,true);assert.equal(a.started,false);
+ assert.equal(a.players[0].ready,false);assert.equal(a.players[0].character,'gringo');
+ assert.throws(()=>r(1,'character',{character:'gringo'}),{status:409,code:'character-taken'});
+ r(1,'character',{character:'paul'});
+ assert.equal(r(2,'state').started,false);
+ assert.equal(r(3,'state').started,false);
+ assert.equal(r(0,'state').started,false);
+ const last=r(1,'state');assert.equal(last.started,true);
+ assert.deepEqual(last.players.map(p=>p.character),['gringo','paul',null,null]);
+ assert.deepEqual(last.view.p.slice(0,2).map(p=>p.character),['El Gringo','Paul Regret']);
+ assert.equal(last.view.p.filter(p=>p.role!==null).length,last.view.p[1].role==='Xèrif'?1:2);
+ assert.throws(()=>r(1,'character',{character:null}),{status:409,code:'started'});
+});
