@@ -5,9 +5,9 @@ const {makeGroups,CATALOG}=require('./groups.cjs');
 const {makeRooms}=require('./rooms.cjs');
 const engines=['bang','carcassonne','risk'].map(id=>require('./'+id+'/engine.cjs'));
 
-function fixture(n){
+function fixture(n,options={}){
  let time=100;
- const rooms=makeRooms(engines,{now:()=>time}),groups=makeGroups(rooms,{now:()=>time});
+ const rooms=makeRooms(engines,{now:()=>time,...options}),groups=makeGroups(rooms,{now:()=>time});
  const a=groups.dispatch({op:'create',name:'Ada'},'test');
  const players=[a,...Array.from({length:n-1},(_,i)=>groups.dispatch({op:'join',code:a.code,name:'Prova '+(i+2)},'test'))];
  const send=(i,op,extra={})=>groups.dispatch({op,code:a.code,ticket:players[i].ticket,...extra},'test');
@@ -61,19 +61,23 @@ test('group memberships survive game launch and only host can cancel',()=>{
 });
 
 test('grouped BANG reserves picks before auto-ready; old state-only clients still launch',()=>{
- const f=fixture(4);
+ const f=fixture(4,{randomCharacterIndex:()=>0});
  f.send(0,'launch',{game:'bang'});
  const r=(i,op,extra={})=>f.rooms.dispatch({op,...f.send(i,'state').match.roomTicket,...extra},'fixture');
- const a=r(0,'character',{character:'gringo'});assert.equal(a.grouped,true);assert.equal(a.started,false);
- assert.equal(a.players[0].ready,false);assert.equal(a.players[0].character,'gringo');
- assert.throws(()=>r(1,'character',{character:'gringo'}),{status:409,code:'character-taken'});
- r(1,'character',{character:'paul'});
+ const first=r(0,'character-options');assert.equal(first.players[0].ready,false);
+ assert.deepEqual(first.characterOptions,['bart','jack','janet']);
+ const a=r(0,'character',{character:first.characterOptions[0]});assert.equal(a.grouped,true);assert.equal(a.started,false);
+ assert.equal(a.players[0].ready,false);assert.equal(a.players[0].character,'bart');
+ assert.throws(()=>r(1,'character',{character:'bart'}),{status:409,code:'character-taken'});
+ const b=r(1,'character-options');assert.equal(b.players[1].ready,false);
+ assert.deepEqual(b.characterOptions,['jack','janet','gringo']);
+ r(1,'character',{character:b.characterOptions[0]});
  assert.equal(r(2,'state').started,false);
  assert.equal(r(3,'state').started,false);
  assert.equal(r(0,'state').started,false);
  const last=r(1,'state');assert.equal(last.started,true);
- assert.deepEqual(last.players.map(p=>p.character),['gringo','paul',null,null]);
- assert.deepEqual(last.view.p.slice(0,2).map(p=>p.character),['El Gringo','Paul Regret']);
+ assert.deepEqual(last.players.map(p=>p.character),['bart','jack',null,null]);
+ assert.deepEqual(last.view.p.slice(0,2).map(p=>p.character),['Bart Cassidy','Black Jack']);
  assert.equal(last.view.p.filter(p=>p.role!==null).length,last.view.p[1].role==='Xèrif'?1:2);
  assert.throws(()=>r(1,'character',{character:null}),{status:409,code:'started'});
 });

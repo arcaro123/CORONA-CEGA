@@ -71,25 +71,56 @@ test('HTTP handler: CORS, availability, JSON, body bounds, and no caching',async
  } finally {await new Promise(r=>http.close(r))}
 });
 
-test('BANG metadata, authenticated lobby picks and random fallback; other games have no new field',()=>{
- const api=makeRooms(engines),{owner,players,send}=setups(api,engines[0]);
+test('BANG metadata, authenticated private picks and random fallback; other games have no new field',()=>{
+ const api=makeRooms(engines,{randomCharacterIndex:()=>0}),{owner,players,send}=setups(api,engines[0]);
  assert.deepEqual(api.metadata().games.map(x=>x.characterSelection),[true,undefined,undefined]);
- assert.ok(players.every(room=>room.players.every(p=>p.character===null)));
+ assert.deepEqual(api.metadata().games.map(x=>x.characterOfferSize),[3,undefined,undefined]);
+ assert.ok(players.every(room=>room.players.every(p=>p.character===null&&!Object.hasOwn(p,'characterOptions'))));
+ assert.deepEqual(owner.characterOptions,['bart','jack','janet']);
  const reserve=(i,character)=>send(i,{op:'character',character});
- assert.throws(()=>api.dispatch({op:'character',code:owner.code,ticket:'A'.repeat(32),character:'paul'},'other'),{status:401,code:'ticket'});
+ const offer=i=>send(i,{op:'character-options'}).characterOptions;
+ assert.throws(()=>api.dispatch({op:'character',code:owner.code,ticket:'A'.repeat(32),character:'bart'},'other'),{status:401,code:'ticket'});
+ assert.throws(()=>api.dispatch({op:'character-options',code:owner.code,ticket:'A'.repeat(32)},'other'),{status:401,code:'ticket'});
  for(const key of [undefined,{},[],false,0,'constructor','Paul Regret','paul '])assert.throws(()=>reserve(0,key),{status:400,code:'character'});
- assert.equal(reserve(0,'paul').players[0].character,'paul');
- assert.equal(reserve(0,'paul').revision,0);
- assert.throws(()=>reserve(1,'paul'),{status:409,code:'character-taken'});
+ assert.throws(()=>reserve(0,'paul'),{status:409,code:'character-not-offered'});
+ assert.equal(reserve(0,'bart').players[0].character,'bart');
+ assert.equal(reserve(0,'bart').revision,0);
+ assert.deepEqual(offer(0),['bart','jack','janet']); // a reservation remains on the owner's list
+ assert.deepEqual(offer(1),['gringo','jack','janet']); // only unavailable slot replenishes
+ assert.throws(()=>reserve(1,'bart'),{status:409,code:'character-taken'});
+ assert.deepEqual(offer(1),send(1,{op:'state',since:0}).characterOptions);
  assert.equal(reserve(0,null).players[0].character,null);
- reserve(1,'paul');reserve(0,'gringo');
- const r=send(0,{op:'state'});assert.deepEqual(r.players.map(p=>p.character),['gringo','paul',null,null]);
+ assert.deepEqual(offer(1),['gringo','jack','janet']); // no reroll when the old choice is released
+ reserve(1,'gringo');reserve(0,'bart');
+ const r=send(0,{op:'state'});assert.deepEqual(r.players.map(p=>p.character),['bart','gringo',null,null]);
  assert.equal(r.view,undefined);
  const live=send(0,{op:'start'});
- assert.equal(live.view.p[0].character,'El Gringo');assert.equal(live.view.p[1].character,'Paul Regret');
+ assert.equal(live.view.p[0].character,'Bart Cassidy');assert.equal(live.view.p[1].character,'El Gringo');
  assert.equal(new Set(live.view.p.map(p=>p.character)).size,4);
+ assert.equal(live.characterOptions,undefined);
  assert.throws(()=>reserve(0,null),{status:409,code:'started'});
+ assert.throws(()=>offer(0),{status:409,code:'started'});
  const other=setups(api,engines[1]);
- assert.ok(other.send(0,{op:'state'}).players.every(p=>!Object.hasOwn(p,'character')));
+ const otherLobby=other.send(0,{op:'state'});
+ assert.ok(otherLobby.players.every(p=>!Object.hasOwn(p,'character')));
+ assert.equal(otherLobby.characterOptions,undefined);
  assert.throws(()=>other.send(0,{op:'character',character:null}),{status:400,code:'game'});
+ assert.throws(()=>other.send(0,{op:'character-options'}),{status:400,code:'game'});
+});
+
+test('seven BANG seats with identical private offers maximize offered assignments without duplicate characters',()=>{
+ const api=makeRooms(engines,{randomCharacterIndex:()=>0});
+ const owner=api.dispatch({op:'create',game:'bang',name:'A'},'test');
+ const players=[owner,...['B','C','D','E','F','G'].map(name=>api.dispatch({op:'join',game:'bang',name,code:owner.code},'test'))];
+ const send=(i,m)=>api.dispatch({...m,code:owner.code,ticket:players[i].ticket},'test');
+ players.forEach((seat,i)=>{
+  const lobby=send(i,{op:'ready',ready:true});
+  assert.deepEqual(lobby.characterOptions,['bart','jack','janet']);
+  assert.equal(lobby.players.filter(s=>Object.hasOwn(s,'characterOptions')).length,0);
+ });
+ const live=send(0,{op:'start'});
+ const all=live.view.p.map(p=>p.character);
+ assert.equal(new Set(all).size,7);
+ assert.equal(all.slice(0,3).filter(c=>['Bart Cassidy','Black Jack','Calamity Janet'].includes(c)).length,3);
+ assert.equal(live.players.filter(p=>p.character!==null).length,0);
 });

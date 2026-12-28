@@ -1,8 +1,9 @@
 'use strict';
-const {randomBytes}=require('node:crypto');
+const {randomBytes,randomInt}=require('node:crypto');
 const {startIdle,advanceIdle,readIdle}=require('./idle.cjs');
 
 const ENDPOINT='/polirol/v1';
+const CHARACTER_OFFER_SIZE=3;
 const GAME_IDS=['bang','carcassonne','risk'];
 const error=(status,code,message)=>Object.assign(new Error(message),{status,code});
 const fail=(status,code,message)=>{throw error(status,code,message)};
@@ -15,12 +16,12 @@ const nameOf=str=>{
 const isPlain=o=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.getPrototypeOf(o)===Object.prototype;
 const allowedOrigin=(origin,local)=>origin==='https://arcaro123.github.io'||local&&/^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?$/.test(origin);
 
-function makeRooms(engines,{now=Date.now,allowLocal=process.env.POLIROL_ALLOW_LOCAL==='1',maxRooms=200}={}){
+function makeRooms(engines,{now=Date.now,allowLocal=process.env.POLIROL_ALLOW_LOCAL==='1',maxRooms=200,randomCharacterIndex=randomInt}={}){
  const games=new Map(engines.map(g=>[g.id,g]));
  for(const [id,g] of games)if(!GAME_IDS.includes(id)||typeof g.create!=='function'||typeof g.act!=='function'||typeof g.view!=='function'||!Number.isInteger(g.min)||!Number.isInteger(g.max)||g.min<2||g.max>8||g.min>g.max)throw TypeError('Invalid PoliRol game');
  const rooms=new Map(),lobbyQuota=new Map();
  const ACTIVE_TTL=12*60*60*1000,LOBBY_TTL=75*60*1000,ONLINE=22000;
- const metadata=()=>({ok:true,protocol:1,games:[...games.values()].map(({id,title,min,max,characterKeys})=>({id,title,min,max,...(id==='bang'&&characterKeys?{characterSelection:true}:{})})),storage:'memory'});
+ const metadata=()=>({ok:true,protocol:1,games:[...games.values()].map(({id,title,min,max,characterKeys})=>({id,title,min,max,...(id==='bang'&&characterKeys?{characterSelection:true,characterOfferSize:CHARACTER_OFFER_SIZE}:{})})),storage:'memory'});
  const sweep=t=>{
   for(const [key,r] of rooms)if(t-r.touched>(r.state?ACTIVE_TTL:LOBBY_TTL))rooms.delete(key);
   for(const [key,v] of lobbyQuota)if(t-v.since>60_000)lobbyQuota.delete(key);
@@ -45,10 +46,40 @@ function makeRooms(engines,{now=Date.now,allowLocal=process.env.POLIROL_ALLOW_LO
  };
  const online=(s,t)=>s.seen!==null&&t-s.seen<ONLINE;
  const finished=s=>s&&(s.phase==='finished'||s.winner!==null&&s.winner!==undefined);
+ const hasCharacterOffers=r=>r.game.id==='bang'&&Boolean(r.game.characterKeys);
+ function characterOffer(r,seat){
+  const unavailable=new Set(r.seats.filter(s=>s!==seat).map(s=>s.character));
+  const offer=seat.characterOffer??Array(CHARACTER_OFFER_SIZE).fill(null);
+  const isMissing=key=>key===null||unavailable.has(key);
+  const remaining=r.game.characterKeys.filter(key=>!unavailable.has(key)&&!offer.includes(key));
+  seat.characterOffer=offer.map(key=>isMissing(key)?remaining.splice(randomCharacterIndex(remaining.length),1)[0]:key);
+  return seat.characterOffer;
+ }
+ function assignCharacters(r){
+  const keys=r.seats.map(s=>s.character??null);
+  const owners=new Map();
+  const offers=r.seats.map(s=>characterOffer(r,s));
+  // Match as many random seats to their actual offers as possible, without
+  // displacing reservations. Only unmatched seats fall back to the full pool.
+  function assign(seat,visited){
+   for(const key of offers[seat]){
+    if(visited.has(key))continue;
+    visited.add(key);
+    const other=owners.get(key);
+    if(other!==undefined&&!assign(other,visited))continue;
+    owners.set(key,seat);
+    return true;
+   }
+   return false;
+  }
+  for(const [seat,key] of keys.entries())if(key===null)assign(seat,new Set());
+  for(const [key,seat] of owners)keys[seat]=key;
+  return keys;
+ }
  function started(r,t){
   const names=r.seats.map(s=>s.name);
-  r.state=r.game.id==='bang'&&r.game.characterKeys
-   ?r.game.create(names,{characters:r.seats.map(s=>s.character??null)})
+  r.state=hasCharacterOffers(r)
+   ?r.game.create(names,{characters:assignCharacters(r)})
    :r.game.create(names);
   r.idle=startIdle(r.state,t);r.revision++;
  }
@@ -67,7 +98,8 @@ function makeRooms(engines,{now=Date.now,allowLocal=process.env.POLIROL_ALLOW_LO
   const index=r.seats.indexOf(seat);
   const out={ok:true,code:r.code,game:r.game.id,seat:index,host:seat===r.seats[0],capacity:r.capacity,revision:r.revision,started:r.state!==null,
    grouped:r.grouped===true, termination:r.termination??null,
-   players:r.seats.map(s=>({name:s.name,ready:s.ready,online:online(s,t),...(r.game.id==='bang'&&r.game.characterKeys?{character:s.character??null}:{})}))};
+   players:r.seats.map(s=>({name:s.name,ready:s.ready,online:online(s,t),...(hasCharacterOffers(r)?{character:s.character??null}:{})}))};
+  if(hasCharacterOffers(r)&&!r.state&&!r.termination)out.characterOptions=[...characterOffer(r,seat)];
   const idle=readIdle(r.idle,t);
   if(idle?.warning)out.idle={seat:idle.seat,name:r.seats[idle.seat].name,seconds:Math.ceil((idle.expiresAt-t)/1000)};
   if(r.state!==null&&since!==r.revision)out.view=r.game.view(r.state,index);
@@ -98,7 +130,7 @@ function makeRooms(engines,{now=Date.now,allowLocal=process.env.POLIROL_ALLOW_LO
    r.seats.push(seat);r.touched=t;
    return {...project(r,seat,t),ticket:seat.ticket};
   }
-  if(!['state','ready','start','act','leave','away','character'].includes(m.op))fail(400,'request','Acció desconeguda.');
+  if(!['state','ready','start','act','leave','away','character','character-options'].includes(m.op))fail(400,'request','Acció desconeguda.');
   const r=lookup(m.code),seat=findSeat(r,m.ticket),index=r.seats.indexOf(seat);
   seat.seen=t;r.touched=t;
   expire(r,t);
@@ -109,13 +141,16 @@ function makeRooms(engines,{now=Date.now,allowLocal=process.env.POLIROL_ALLOW_LO
    }
    return project(r,seat,t,m.since)
   }
-  if(m.op==='character'){
-   if(r.game.id!=='bang'||!r.game.characterKeys)fail(400,'game','Aquest joc no permet triar personatge.');
+  if(m.op==='character'||m.op==='character-options'){
+   if(!hasCharacterOffers(r))fail(400,'game','Aquest joc no permet triar personatge.');
    if(r.state||r.termination)fail(409,'started','La tria de personatges ja està tancada.');
+   if(m.op==='character-options')return project(r,seat,t);
    const key=m.character;
    if(key!==null&&!r.game.characterKeys.includes(key))fail(400,'character','Tria un personatge vàlid o deixa’l a l’atzar.');
    if(key!==null&&r.seats.some(other=>other!==seat&&other.character===key))fail(409,'character-taken','Algú ja ha reservat aquest personatge.');
+   if(key!==null&&!characterOffer(r,seat).includes(key))fail(409,'character-not-offered','Aquest personatge no és entre les teves tres opcions.');
    seat.character=key;
+   if(key!==null)for(const other of r.seats)if(other!==seat&&other.characterOffer?.includes(key))characterOffer(r,other);
    return project(r,seat,t);
   }
   if(m.op==='away'){seat.seen=null;return {ok:true}}
