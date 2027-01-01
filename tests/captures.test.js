@@ -21,8 +21,8 @@ test("exactament tres caselles de la matriu canvien; les repeticions velles no c
   assert.equal(g.board[58].id,capture?"attacker":"defender");
  }
 });
-test("el Camperol pot obrir una porta ocupada per un Espia",()=>{
- const E=engine(),g=duel(E,farmer,spy,55,54);
+test("les repeticions de la revisió 3 permeten obrir una porta ocupada per un Espia",()=>{
+ const E=engine(3),g=duel(E,farmer,spy,55,54);
  g.board[56]=E.piece(0,king,"blue-king");g.crowned[0]=true;
  assert.equal(E.play(g,{kind:"move",i:55,j:54}),true);
  assert.equal(g.board[54].id,"attacker");assert.equal(g.dead[1][spy],1);

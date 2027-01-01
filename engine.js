@@ -1,4 +1,4 @@
-function engine(rules=3){
+function engine(rules=4){
  const types=["Rei","Hereu","Cavaller","Espia","Camperol","Assassí"],symbols=["♚","♙","♞","◉","♟","✦"];
  const roster=[1,1,1,1,2,2,2,3,3,4,4,4,4,5];
  // Les partides desades abans de la revisió 3 mantenen la seva matriu.
@@ -12,7 +12,11 @@ function engine(rules=3){
  const side=s=>s===0?"Blau":"Granat",coord=i=>"ABCDEFGHI"[i%W]+(H-Math.floor(i/W));
  const dist=(a,b)=>Math.abs(a%W-b%W)+Math.abs(Math.floor(a/W)-Math.floor(b/W));
  function rays(board,i,dirs,limit){let result=[];for(let [dx,dy] of dirs)for(let n=1;n<=limit;n++){let x=i%W+dx*n,y=Math.floor(i/W)+dy*n;if(x<0||x>=W||y<0||y>=H)break;let j=y*W+x;if(walls.has(j))break;result.push(j);if(board[j])break}return result}
- function destinations(board,i,t){if(t===3)return [...rays(board,i,orth,2),...rays(board,i,diag,1)];return rays(board,i,t===2?diag:t===4||t===5?[...orth,...diag]:orth,1)}
+ function destinations(board,i,t){
+  const cells=t===3?[...rays(board,i,orth,2),...rays(board,i,diag,1)]:rays(board,i,t===2?diag:t===4||t===5?[...orth,...diag]:orth,1);
+  // Les repeticions anteriors a la revisió 4 conserven els moviments originals.
+  return rules>=4&&t!==0?cells.filter(j=>!doors.includes(j)):cells
+ }
  function adj(i){return rays([],i,orth,1)}
  function fresh(){return {rules,board:Array(W*H).fill(null),turn:0,round:0,quiet:0,crowned:[false,false],renounced:[0,0],pool:[Array(6).fill(0),Array(6).fill(0)],winner:null,reason:"",log:[],dead:[Array(6).fill(0),Array(6).fill(0)],reveal:null}}
  function piece(s,t,id){return {s,t,id,known:false,maybe:false,possible:[1,2,3,4,5],motion:{orth:0,diag:0,long:0,forward:0,towardGate:0}}}
