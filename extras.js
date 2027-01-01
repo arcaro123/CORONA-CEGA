@@ -26,7 +26,7 @@ function extras(E){
  {title:"Mou un Cavaller",text:"Toca el Cavaller i mou-lo al punt verd en diagonal.",tip:"El Cavaller només es mou una casella en diagonal. És una de les peces que poden capturar el Rei.",t:2,i:40,j:50,kind:"move",success:"Correcte! El Cavaller no es mou en línia recta."},
  {title:"Mou un Camperol",text:"Toca el Camperol i avança cap al punt verd.",tip:"Pot moure una casella en qualsevol direcció. Pot capturar Hereus i Espies, però no el Rei.",t:4,i:40,j:48,kind:"move",success:"Correcte! També pot moure's en diagonal."},
  {title:"Mou un Espia",text:"Toca l'Espia i desplaça'l dues caselles pel camí marcat.",tip:"Una casella en qualsevol direcció, o dues en línia recta, sense saltar fitxes ni murs.",t:3,i:40,j:42,kind:"move",success:"Correcte! És la fitxa amb més mobilitat."},
- {title:"Captura una fitxa",text:"Toca el Camperol blau i després la fitxa granat marcada.",tip:"El Camperol pot capturar un Espia, fins i tot si l’has trobat bloquejant una porta.",t:4,i:40,j:50,enemy:3,kind:"move",success:"Has capturat un Espia! El Camperol ocupa la seva casella."},
+ {title:"Captura una fitxa",text:"Toca el Camperol blau i després la fitxa granat marcada.",tip:"El Camperol pot capturar un Espia, si barra el camí cap a una porta.",t:4,i:40,j:50,enemy:3,kind:"move",success:"Has capturat un Espia! El Camperol ocupa la seva casella."},
  {title:"Un intent sense captura",text:"Toca el Camperol i intenta capturar la fitxa granat.",tip:"No saps quina categoria té una fitxa enemiga fins que es revela.",t:4,i:40,j:50,enemy:2,kind:"move",success:"Era un Cavaller! El Camperol no el pot capturar. Tots dos continuen al tauler i ara és el torn del rival."},
  {title:"Descobreix una identitat",text:"Toca l'Espia i després la fitxa granat amb la marca blava.",tip:"Inspecciona en línia recta fins a la primera fitxa rival, sense travessar murs ni altres fitxes. Consumeix un torn.",t:3,i:40,j:42,enemy:1,kind:"inspect",success:"Has descobert un Hereu! Recorda quina fitxa era: tornarà a quedar oculta."},
  {title:"Corona un Hereu",text:"Toca l'Hereu i prem «Coronar».",tip:"Només es pot coronar un Hereu a la zona neutral i fora de la fila central. La identitat del Rei és secreta.",t:1,i:40,kind:"crown",success:"Ja tens un Rei! Porta'l fins a una de les dues portes."},
@@ -102,5 +102,5 @@ function extras(E){
  function finishExternal(g){if(current){current.final={winner:g.winner,reason:g.reason};complete(current,g);current=null}}
  $("reviewMatch").onchange=pickMatch;$("reviewPrev").onclick=()=>{if(step>0){step--;reviewRender()}};$("reviewNext").onclick=()=>{if(step<frames.length-1){step++;reviewRender()}};$("reviewRange").oninput=e=>{step=Number(e.target.value);reviewRender()};
  for(let b of document.querySelectorAll("[data-close]"))b.onclick=()=>$(b.dataset.close).close();
- return {start,record,complete,abandon,review,statistics,tutorial,reconstruct,challenge,finishExternal};
+ return {start,record,complete,abandon,review,statistics,tutorial,reconstruct,challenge,finishExternal,saveProgress:()=>copy(current),loadProgress:m=>{current=m?copy(m):null}};
 }
