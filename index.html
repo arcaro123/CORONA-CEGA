@@ -309,7 +309,7 @@ body{background:#52746f}
  </div>
  </dialog>
 <dialog id="soundSettings" aria-labelledby="soundTitle"><div class="eyebrow">Ambientació de Kronos</div><h2 id="soundTitle">Configuració de so</h2><label class="sound-row">Música ambiental <input id="musicEnabled" type="checkbox"></label><label class="sound-row">Volum de música <input id="musicVolume" type="range" min="0" max="100" value="35"></label><label class="sound-row">Efectes sonors <input id="effectsEnabled" type="checkbox"></label><label class="sound-row">Volum dels efectes <input id="effectsVolume" type="range" min="0" max="100" value="65"></label><p class="muted"><span id="musicNow" aria-live="polite">Música preparada</span><br>Menú i preparació: <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400023" target="_blank" rel="noopener">Suonatore di Liuto</a>.<br>Partides: <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400020" target="_blank" rel="noopener">Teller of the Tales</a>.<br>Música de Kevin MacLeod (Incompetech), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (còpies d'arxiu: <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>). Reproducció en bucle i transicions de volum; gravacions sense modificar. El so s'activa amb una interacció.</p><button class="primary" id="soundClose">Entesos</button></dialog>
-<script src="kronos-music.js?v=1"></script><script src="online-config.js"></script><script src="engine.js?v=41"></script><script src="extras.js?v=42"></script><script>(function ui(E){
+<script src="kronos-music.js?v=1"></script><script src="online-config.js"></script><script src="engine.js?v=44"></script><script src="extras.js?v=43"></script><script>(function ui(E){
  const $=id=>document.getElementById(id),extra=extras(E);
  let g,mode="bot",level="normal",phase="setup",s=0,placements=[],pick=1,selected=-1,covered=false,timer=null,notice="",startSide=0,pendingReveal=null,revealOpen=false,lastAction=null,animatedRound=-1,ws=null,onlineBusy=false,onlineCode="",onlineRating=null,queued=false,onlineProfile=null,onlineAuthenticated=false,onlineGuest=false,ratingResult=null,rankedMatch=false,inspectMode=false,lastTrace=null,crownTimer=null,pendingCrown=null,pendingRenunciation=null;
  let matchMinutes=0,clockLeft=[0,0],clockActive=null,clockStamp=0,rematchRequested=false,rematchOpponent=false;
@@ -459,13 +459,13 @@ body{background:#52746f}
  $("confirmDialog").addEventListener("cancel",e=>{e.preventDefault();dismissConfirmation()});
  $("confirmDialog").addEventListener("click",e=>{if(e.target!==$("confirmDialog"))return;const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dismissConfirmation()});
  const progressKey="cc.active-match.v1";
- let savedProgress=loadLocal(progressKey,null),onlineInMenu=false,pendingOnlineUI=null,revealForSave=null;
+ let savedProgress=loadLocal(progressKey,null),onlineInMenu=false,pendingOnlineUI=null,revealForSave=null,bonusReveal=null,followingReveal=null;
  function offlineActive(){return mode!=="online"&&phase==="play"&&g?.winner===null}
  function onlineActive(){return mode==="online"&&phase==="play"&&g?.winner===null}
  function saveGame(){
   if(!offlineActive())return false;
   savedProgress={v:1,g,mode,training,level,botPersonality,botPlan,startSide,lastTrace,lastAction,
-   minutes:matchMinutes,remaining:clockSnapshot(),pendingReveal:revealForSave||pendingReveal,
+   minutes:matchMinutes,remaining:clockSnapshot(),pendingReveal:revealForSave||pendingReveal,followingReveal:revealForSave?pendingReveal:followingReveal,bonusReveal,
    pendingCrown,pendingRenunciation,notes:notes.map(map=>[...map]),undoStack,record:extra.saveProgress()};
   // Keep the memory copy independent of the current board as well as a disk copy.
   savedProgress=clone(savedProgress);
@@ -473,14 +473,14 @@ body{background:#52746f}
  }
  function discardSave(){savedProgress=null;try{localStorage.removeItem(progressKey)}catch{}}
  function validSave(x){return x?.v===1&&["local","bot"].includes(x.mode)&&x.g?.winner===null&&
-  x.g.rules===E.fresh().rules&&Array.isArray(x.g.board)&&x.g.board.length===E.W*E.H&&[0,1].includes(x.g.turn)}
+  [4,E.fresh().rules].includes(x.g.rules)&&Array.isArray(x.g.board)&&x.g.board.length===E.W*E.H&&[0,1].includes(x.g.turn)}
  function resumeKronos(){
   if(onlineInMenu&&ws){onlineInMenu=false;render();const queued=pendingOnlineUI;pendingOnlineUI=null;queued?.();return}
   if(!validSave(savedProgress))return;
   const x=clone(savedProgress);leaveOnline();mode=x.mode;training=x.training;level=x.level;matchMinutes=x.minutes;
   restart();g=x.g;phase="play";startSide=x.startSide;botPersonality=x.botPersonality;botPlan=x.botPlan;
   notes=x.notes.map(list=>new Map(list));undoStack=x.undoStack;lastTrace=x.lastTrace;lastAction=x.lastAction;
-  clockLeft=x.remaining;clockActive=null;pendingReveal=x.pendingReveal;pendingCrown=x.pendingCrown;
+  clockLeft=x.remaining;clockActive=null;pendingReveal=x.pendingReveal;bonusReveal=x.bonusReveal||null;followingReveal=x.followingReveal||null;pendingCrown=x.pendingCrown;
   pendingRenunciation=x.pendingRenunciation;extra.loadProgress(x.record);
   $("mode").value=mode;$("difficulty").value=level;$("matchMinutes").value=String(matchMinutes);
   if(mode==="local")cover("Torn del jugador "+E.side(g.turn).toLowerCase()+".");
@@ -494,7 +494,7 @@ body{background:#52746f}
   saveGame();event.preventDefault();event.returnValue="";
  });
  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&offlineActive())saveGame()});
- function restart(){revealForSave=null;botPlan=null;resetNotes();choosePersonality();dismissConfirmation();clearTimeout(timer);clockPause();resetClocks();rematchRequested=rematchOpponent=false;clearMaster();undoStack=[];clearHint();if($("formationDialog").open)$("formationDialog").close();resetResult();hideCrown();inspectMode=false;lastTrace=null;pendingCrown=null;pendingRenunciation=null;extra.abandon();ratingResult=null;rankedMatch=false;g=E.fresh();g.turn=startSide;phase=mode==="online"?"lobby":"setup";s=0;placements=[];pick=1;selected=-1;covered=false;notice="";pendingReveal=null;revealOpen=false;lastAction=null;animatedRound=-1;if($("revealDialog").open)$("revealDialog").close();$("revealCards").replaceChildren();$("revealResult").textContent="";render()}
+ function restart(){revealForSave=bonusReveal=followingReveal=null;botPlan=null;resetNotes();choosePersonality();dismissConfirmation();clearTimeout(timer);clockPause();resetClocks();rematchRequested=rematchOpponent=false;clearMaster();undoStack=[];clearHint();if($("formationDialog").open)$("formationDialog").close();resetResult();hideCrown();inspectMode=false;lastTrace=null;pendingCrown=null;pendingRenunciation=null;extra.abandon();ratingResult=null;rankedMatch=false;g=E.fresh();g.turn=startSide;phase=mode==="online"?"lobby":"setup";s=0;placements=[];pick=1;selected=-1;covered=false;notice="";pendingReveal=null;revealOpen=false;lastAction=null;animatedRound=-1;if($("revealDialog").open)$("revealDialog").close();$("revealCards").replaceChildren();$("revealResult").textContent="";render()}
  function goHome(){
   const exit=()=>{clearTimeout(timer);leaveOnline();mode="bot";training="none";restart();phase="home";render()};
   if(offlineActive()){
@@ -515,7 +515,8 @@ body{background:#52746f}
  }
  function newMatch(){if(mode==="online"){askConfirmation("Tornar al vestíbul?",rankedMatch&&phase==="play"&&g.winner===null?"Abandonar aquesta partida competitiva pot fer-te perdre Elo.":"Sortiràs de la sala actual.","Sortir de la sala",()=>{leaveOnline();restart();openLobby()},true);return}const reset=()=>{discardSave();startSide=1-startSide;restart()};if(phase==="play"&&g.winner===null){askConfirmation("Nova partida?","La partida actual no es conservarà.","Començar de nou",reset,true);return}reset()}
  function cover(msg){noteMode=false;noteId=null;covered=true;$("coverText").textContent=msg;$("cover").hidden=false;render()}
- function uncover(){covered=false;$("cover").hidden=true;render();if(pendingCrown!==null){showCrown(pendingCrown);pendingCrown=null}if(pendingRenunciation){const r=pendingRenunciation;pendingRenunciation=null;showRenunciation(r.actor,r.t)}if(pendingReveal){let event=pendingReveal;pendingReveal=null;showReveal(event,()=>{render()})}}
+ function uncover(){covered=false;$("cover").hidden=true;render();if(pendingCrown!==null){showCrown(pendingCrown);pendingCrown=null}if(pendingRenunciation){const r=pendingRenunciation;pendingRenunciation=null;showRenunciation(r.actor,r.t)}showPendingLocalReveal()}
+ function showPendingLocalReveal(){if(!pendingReveal){render();return}const event=pendingReveal;pendingReveal=followingReveal;followingReveal=null;showReveal(event,showPendingLocalReveal)}
  function endSetup(){if(placements.length!==14)return;if(mode==="online"){if(onlineBusy)return;onlineBusy=true;sendOnline({kind:"setup",positions:placements});render();return}E.setup(g,s,placements);placements=[];pick=1;selected=-1;
   if(s===0&&mode==="local"){s=1;cover("Jugador granat: prepara les teves fitxes.");return}
   if(mode==="bot")E.setup(g,1,E.formation(1,level,botPersonality));phase="play";g.turn=startSide;resetClocks();if(training==="none")extra.start(g,mode,level);
@@ -529,11 +530,11 @@ body{background:#52746f}
  function scheduleBot(){
   clearTimeout(timer);clearMaster();if(mode!=="bot"||phase!=="play"||g.winner!==null||g.turn!==1||revealOpen||document.querySelector("dialog[open]"))return;
   timer=setTimeout(()=>{const state=g,round=g.round;const active=()=>mode==="bot"&&phase==="play"&&g===state&&g.round===round&&g.turn===1&&g.winner===null&&!revealOpen&&!document.querySelector("dialog[open]");
-   const finish=a=>{if(active()){if(a&&E.actions(g).some(b=>b.kind===a.kind&&b.i===a.i&&b.j===a.j&&b.t===a.t))execute(a);else{let fallback=E.choose(g,1,"normal",botPersonality);if(fallback)execute(fallback);else render()}}};
+   const finish=a=>{if(active()){if(a&&E.actions(g).some(b=>b.kind===a.kind&&b.i===a.i&&b.j===a.j&&b.t===a.t))execute(a);else{let fallback=E.choose(g,1,level==="easy"?"easy":"normal",botPersonality);if(fallback)execute(fallback);else render()}}};
    if(!active())return;
    botPlan=E.plan(g,1,level,botPersonality,botPlan);
    if(level!=="master"){finish(E.choose(g,1,level,botPersonality,botPlan));return}
-   try{const source='importScripts('+JSON.stringify(new URL("engine.js?v=41",location.href).href)+');const E=engine();onmessage=e=>postMessage(E.choose(e.data.state,1,"master",e.data.profile,e.data.plan));';const url=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));try{masterWorker=new Worker(url)}finally{URL.revokeObjectURL(url)}
+   try{const source='importScripts('+JSON.stringify(new URL("engine.js?v=44",location.href).href)+');const E=engine();onmessage=e=>postMessage(E.choose(e.data.state,1,"master",e.data.profile,e.data.plan));';const url=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));try{masterWorker=new Worker(url)}finally{URL.revokeObjectURL(url)}
     const worker=masterWorker;worker.onmessage=e=>{if(masterWorker!==worker)return;clearMaster();finish(e.data)};worker.onerror=()=>{if(masterWorker!==worker)return;clearMaster();if(active())finish(E.choose(g,1,"hard",botPersonality,botPlan))};worker.postMessage({state:E.view(g,1),profile:botPersonality,plan:botPlan})
    }catch{clearMaster();finish(E.choose(g,1,"hard",botPersonality,botPlan))}
   },420)
@@ -580,7 +581,9 @@ body{background:#52746f}
  }
  function showReveal(event,done){
   const d=$("revealDialog"),cards=$("revealCards");cards.replaceChildren();
-  const viewer=mode==="bot"?0:mode==="online"?s:covered?event.a.s:g.turn,inspection=event.kind==="inspect",success=!inspection&&!!E.matrix[event.a.t][event.b.t];
+  const viewer=mode==="bot"?0:mode==="online"?s:covered?event.a.s:g.turn,inspection=event.kind==="inspect",success=!inspection&&!!E.matrix[event.a.t][event.b.t],bonus=inspection&&event.bonusMove;
+  const canUseBonus=bonus&&event.a.s===viewer&&event.a.s===g.turn&&g.bonusMove;
+  $("hideReveal").textContent=canUseBonus?"Tria una peça per moure":"Tornar a ocultar i continuar";
   d.dataset.kind=inspection?"inspect":success?"capture":"failed";
   $("revealTitle").textContent=inspection?"Identitat descoberta":success?"Captura completada":"Intent sense captura";
   for(let [k,p] of [event.a,event.b].entries()){
@@ -594,14 +597,18 @@ body{background:#52746f}
    line(details,(p.s===viewer?"La teva fitxa":"Fitxa rival")+" · "+E.side(p.s),"muted");
    cards.append(box)
   }
-  $("revealResult").textContent=inspection?"Recorda aquestes identitats abans que es tornin a ocultar.":success?name(event.a.t)+" captura "+name(event.b.t)+". L’atacant ocupa la seva casella.":name(event.a.t)+" no pot capturar "+name(event.b.t)+". Totes dues sobreviuen i el torn passa al rival.";
+  $("revealResult").textContent=bonus?(canUseBonus?"Has descobert un Cavaller. Pots moure l’Espia o qualsevol altra fitxa teva abans d’acabar el torn.":E.side(event.a.s)+" ha descobert un Cavaller i ha guanyat un moviment addicional."):inspection?"Recorda aquestes identitats abans que es tornin a ocultar.":success?name(event.a.t)+" captura "+name(event.b.t)+". L’atacant ocupa la seva casella.":name(event.a.t)+" no pot capturar "+name(event.b.t)+". Totes dues sobreviuen i el torn passa al rival.";
   revealOpen=true;revealForSave=event;saveGame();hideCrown();
   const close=()=>{if(!revealOpen)return;revealOpen=false;revealForSave=null;d.close();cards.replaceChildren();$("revealResult").textContent="";done()};
   $("hideReveal").onclick=close;d.oncancel=e=>{e.preventDefault();close()};d.showModal();
  }
- function execute(a){if(mode==="online"){if(!onlineBusy&&!revealOpen&&g.turn===s){onlineBusy=true;sendOnline({kind:"action",action:a});render()}return}if(revealOpen)return;const before=mode==="bot"&&training==="practice"&&g.turn===0?snapshot():null;clockTick();if(g.winner!==null)return;if(!E.actions(g).some(b=>b.kind===a.kind&&b.i===a.i&&b.j===a.j&&b.t===a.t))return;clockPause();if(!E.play(g,a))return;if(before){undoStack.push(before);if(undoStack.length>100)undoStack.shift()}clearHint();if(training==="none")extra.record(a,g);inspectMode=false;lastAction={...a,arrived:a.kind!=="move"||!g.reveal||g.board[a.j]?.id===g.reveal.a.id};selected=-1;notice="";let event=g.reveal;g.reveal=null;actionSound(a,event);setTrace(a,event);const actor=1-g.turn;
-  const next=()=>{if(g.winner!==null){covered=false;render();showResult();return}if(mode==="local"){pendingReveal=event;cover("Torn del jugador "+E.side(g.turn).toLowerCase()+".");return}render();scheduleBot()};
-  if(event){revealOpen=true;if(mode==="local"){covered=true;$("coverText").textContent="Resolució del torn."}render();showReveal(event,next)}else{next();if(a.kind==="crown"&&g.winner===null){if(mode==="local")pendingCrown=actor;showCrown(actor)}else if(a.kind==="convert"&&g.winner===null){if(mode==="local")pendingRenunciation={actor,t:a.t};showRenunciation(actor,a.t)}}
+ function execute(a){if(mode==="online"){if(!onlineBusy&&!revealOpen&&g.turn===s){onlineBusy=true;sendOnline({kind:"action",action:a});render()}return}if(revealOpen)return;const before=mode==="bot"&&training==="practice"&&g.turn===0?snapshot():null;clockTick();if(g.winner!==null)return;if(!E.actions(g).some(b=>b.kind===a.kind&&b.i===a.i&&b.j===a.j&&b.t===a.t))return;clockPause();const actor=g.turn;if(!E.play(g,a))return;if(before){undoStack.push(before);if(undoStack.length>100)undoStack.shift()}clearHint();if(training==="none")extra.record(a,g);inspectMode=false;lastAction={...a,arrived:a.kind!=="move"||!g.reveal||g.board[a.j]?.id===g.reveal.a.id};selected=-1;notice="";let event=g.reveal;g.reveal=null;actionSound(a,event);setTrace(a,event);if(mode==="local"&&event?.bonusMove)bonusReveal=event;
+  const next=()=>{if(g.winner!==null){covered=false;render();showResult();return}if(mode==="local"){
+    if(g.bonusMove&&g.turn===actor){covered=false;render();return}
+    pendingReveal=bonusReveal||event;followingReveal=bonusReveal?event:null;bonusReveal=null;
+    cover("Torn del jugador "+E.side(g.turn).toLowerCase()+".");return
+   }render();scheduleBot()};
+  if(event){revealOpen=true;if(mode==="local"&&!event.bonusMove){covered=true;$("coverText").textContent="Resolució del torn."}render();showReveal(event,next)}else{next();if(a.kind==="crown"&&g.winner===null){if(mode==="local")pendingCrown=actor;showCrown(actor)}else if(a.kind==="convert"&&g.winner===null){if(mode==="local")pendingRenunciation={actor,t:a.t};showRenunciation(actor,a.t)}}
  }
  function click(i){if(noteMode&&notesAvailable()){let p=g.board[i];if(p&&p.s!==noteViewer()){noteId=p.id;render()}return}if(covered||revealOpen||g.winner!==null||mode==="online"&&(onlineBusy||phase==="wait"||phase==="lobby"))return;if(phase==="setup"){setupClick(i);return}if(mode==="bot"&&g.turn===1||mode==="online"&&g.turn!==s)return;
   let p=g.board[i];if(p&&p.s===g.turn){selected=selected===i?-1:i;inspectMode=false;notice="";clearHint();render();return}
@@ -636,7 +643,7 @@ body{background:#52746f}
   let panel=document.createElement("section");panel.className="piece-help";line(panel,"Coneix la teva fitxa","eyebrow");let top=line(panel,"","piece-help-top"),diagram=line(top,"","piece-mini");let center=58,allowed=E.destinations(Array(E.W*E.H).fill(null),center,t);
   for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++){let cell=line(diagram,"","piece-mini-cell "+((x+y)%2?"dark":"light"));if(x===0&&y===0){cell.classList.add("mini-center");cell.innerHTML=E.glyph(t)}else if(allowed.includes(center+y*E.W+x))line(cell,"●","mini-dot")}
   let desc=line(top,"","piece-help-text");line(desc,"Moviment","piece-help-label");line(desc,pieceHelp[t][0],"");line(panel,"Pot capturar","piece-help-label");let chips=line(panel,"","piece-capture-chips");E.matrix[t].forEach((allowed,j)=>{if(allowed){let chip=line(chips,"","piece-capture-chip");let icon=line(chip,"","piece-capture-icon");icon.innerHTML=E.glyph(j);line(chip,name(j),"")}});
-  line(panel,"Rol en la partida","piece-help-label");line(panel,pieceHelp[t][1],"piece-help-role");append(el,panel)
+  line(panel,"Rol en la partida","piece-help-label");line(panel,pieceHelp[t][1],"piece-help-role");if(t===3&&g?.rules>=5)line(panel,"Si la inspecció descobreix un Cavaller que encara no havies identificat, pots fer un moviment amb qualsevol fitxa pròpia abans d’acabar el torn.","piece-help-role");append(el,panel)
  }
  function buildRules(){
   $("homeRulesIcon").innerHTML=E.glyph(0);$("rulesCrownIcon").innerHTML=E.glyph(0);
@@ -657,6 +664,7 @@ body{background:#52746f}
   line(el,"Accions del torn","eyebrow");if(mode==="online"&&notice)line(el,notice,"muted");
   if(g.winner!==null){line(el,g.winner===-1?"Partida empatada":E.side(g.winner)+" guanya","sectiontitle");line(el,g.reason,"muted");if(mode==="online"&&onlineCode&&ws){let rem=button(rematchRequested?"Esperant el rival…":rematchOpponent?"Acceptar revenja":"↻ Demanar revenja",requestRematch,"primary");rem.disabled=rematchRequested;append(el,rem)}if(!finalRevealed)append(el,button("Veure totes les fitxes",openFinalBoard,"primary"));if(ratingResult){line(el,ratingResult.rated?((ratingResult.delta>=0?"+":"")+ratingResult.delta+" Elo"):"Partida sense puntuació","rating-change");line(el,ratingResult.reason,"muted")}if(training==="practice"&&mode==="bot"&&undoStack.length)append(el,button("↶ Desfer torn",undoPractice));append(el,button("Nova partida",newMatch,"primary"));append(el,button("Menú principal",goHome));return}
   if(mode==="bot"&&g.turn===1||mode==="online"&&(g.turn!==s||onlineBusy)){line(el,mode==="online"?"Esperant el rival o la resolució del torn…":"El rival està pensant…","sectiontitle");return}
+  if(g.bonusMove){line(el,"Moviment addicional","sectiontitle");line(el,"Has descobert un Cavaller. Mou l’Espia o qualsevol altra fitxa pròpia per acabar el torn.","action-hint inspect-hint")}
   let p=g.board[selected];if(!p||p.s!==g.turn){line(el,"Selecciona una fitxa","sectiontitle");line(el,"Tria una peça pròpia al tauler per veure les seves accions.","muted");return}
   let available=E.actions(g).filter(a=>a.i===selected);
   let picked=document.createElement("div");picked.className="picked-piece";let pic=line(picked,"","picked-glyph p"+p.s);pic.innerHTML=E.glyph(p.t);let details=line(picked,name(p.t),"sectiontitle");append(el,picked);
@@ -684,8 +692,8 @@ body{background:#52746f}
   for(let k=0;k<2;k++){let side=k===0?"blue":"red";$(side+"Count").textContent=(phase==="play"?g.board.filter(p=>p&&p.s===k).length:14)+" fitxes";$(side+"Crown").textContent=g.crowned[k]?"♛":"—"}
   $("quietText").textContent=g.quiet+" / 60";$("quietBar").style.width=Math.min(100,g.quiet/60*100)+"%";
   $("cover").hidden=!covered;
-  $("turn").textContent=covered?"Canvi de jugador":phase==="lobby"?"Vestíbul en línia":phase==="wait"?"Esperant rival":phase==="setup"?"Preparació · "+E.side(s):g.winner!==null?(g.winner===-1?"Empat":E.side(g.winner)+" guanya"):"Torn de "+E.side(g.turn);
-  $("counter").textContent=phase==="lobby"||phase==="wait"?"Sala "+onlineCode:phase==="setup"?"14 fitxes per bàndol · 27 caselles inicials":"Torn "+(g.round+1)+" · "+g.quiet+"/60 sense captures";
+  $("turn").textContent=covered?"Canvi de jugador":phase==="lobby"?"Vestíbul en línia":phase==="wait"?"Esperant rival":phase==="setup"?"Preparació · "+E.side(s):g.winner!==null?(g.winner===-1?"Empat":E.side(g.winner)+" guanya"):"Torn de "+E.side(g.turn)+(g.bonusMove?" · Moviment addicional":"");
+  $("counter").textContent=phase==="lobby"||phase==="wait"?"Sala "+onlineCode:phase==="setup"?"14 fitxes per bàndol · 27 caselles inicials":"Torn "+(g.round-(g.spyBonuses||0)+1)+" · "+g.quiet+"/60 sense captures";
   $("state").textContent=phase==="lobby"||phase==="wait"?"Partides privades o competitives":phase==="setup"?"Quatre hereus. Un rei. Cap certesa.":"Coronació: blau "+(g.crowned[0]?"✓":"—")+" · granat "+(g.crowned[1]?"✓":"—");
   $("history").replaceChildren();if(covered)line($("history"),"Historial ocult durant el canvi.","muted");else if(!g.log.length)line($("history"),"Encara no hi ha moviments.","muted");else for(let msg of g.log)line($("history"),msg,"event");
   const dead=$("dead");dead.replaceChildren();if(!covered&&phase==="play"){for(let k=0;k<2;k++){let row=line(dead,E.side(k),"eyebrow");let items=E.types.map((t,i)=>g.dead[k][i]?sym(i)+" "+t+" ×"+g.dead[k][i]:"").filter(Boolean);line(dead,items.length?items.join(" · "):"Cap baixa","muted")}}

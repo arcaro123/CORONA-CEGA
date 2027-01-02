@@ -1,4 +1,4 @@
-function engine(rules=4){
+function engine(rules=5){
  const types=["Rei","Hereu","Cavaller","Espia","Camperol","Assassí"],symbols=["♚","♙","♞","◉","♟","✦"];
  const roster=[1,1,1,1,2,2,2,3,3,4,4,4,4,5];
  // Les partides desades abans de la revisió 3 mantenen la seva matriu.
@@ -23,8 +23,10 @@ function engine(rules=4){
  function setup(g,s,positions){if(positions.length!==roster.length||new Set(positions.map(v=>v.i)).size!==roster.length||positions.some(v=>!home(v.i,s)))throw Error("Desplegament invàlid");let left=roster.slice();for(let v of positions){let k=left.indexOf(v.t);if(k<0)throw Error("Categoria invàlida");left.splice(k,1)}if(left.length)throw Error("Falten fitxes");positions.forEach((v,k)=>g.board[v.i]=piece(s,v.t,s+"-"+k))}
  function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
  function auto(s){let squares=shuffle(Array.from({length:W*H},(_,i)=>i).filter(i=>home(i,s)));return shuffle(roster).map((t,k)=>({t,i:squares[k]}))}
+ function spyBonus(g,q){return g.rules>=5&&!g.bonusMove&&q?.t===2&&q.possible?.length!==1&&g.board.some((p,i)=>p?.s===g.turn&&destinations(g.board,i,p.t).some(j=>g.board[j]?.s!==p.s))}
  function actions(g,s=g.turn){if(g.winner!==null)return [];let out=[],heirs=g.board.filter(p=>p&&p.s===s&&p.t===1).length;
   g.board.forEach((p,i)=>{if(!p||p.s!==s)return;for(let j of destinations(g.board,i,p.t)){if(!g.board[j]||g.board[j].s!==s)out.push({kind:"move",i,j})}
+   if(g.bonusMove&&s===g.turn)return;
    if(p.t===3)for(let j of rays(g.board,i,orth,Math.max(W,H))){let q=g.board[j];if(q&&q.s!==s)out.push({kind:"inspect",i,j})}
    if(p.t===1){if(!g.crowned[s]&&neutral(i))out.push({kind:"crown",i});if(g.renounced[s]<2&&(g.crowned[s]||heirs>1))for(let t=2;t<6;t++)if(g.pool[s][t]>0)out.push({kind:"convert",i,t})}
   });return out
@@ -32,9 +34,9 @@ function engine(rules=4){
  function finish(g,s,reason){g.winner=s;g.reason=reason}
  function play(g,a){
   if(!actions(g).some(b=>b.kind===a.kind&&b.i===a.i&&b.j===a.j&&b.t===a.t))return false;
-  let s=g.turn,p=g.board[a.i],msg="",capture=false;g.reveal=null;
+  let s=g.turn,p=g.board[a.i],msg="",capture=false,bonus=false;g.reveal=null;
   const remove=i=>{let q=g.board[i];g.pool[q.s][q.t]++;g.dead[q.s][q.t]++;g.board[i]=null;capture=true;if(q.t===0)finish(g,1-q.s,"El Rei rival ha estat capturat.")};
-  if(a.kind==="inspect"){let q=g.board[a.j];p.known=q.known=true;p.maybe=q.maybe=false;p.possible=[p.t];q.possible=[q.t];g.reveal={kind:"inspect",a:{...p,i:a.i},b:{...q,i:a.j},result:"Identitat observada. Les dues fitxes es tornen a ocultar."};msg=side(s)+": inspecció a "+coord(a.j)+"."}
+  if(a.kind==="inspect"){let q=g.board[a.j];bonus=spyBonus(g,q);p.known=q.known=true;p.maybe=q.maybe=false;p.possible=[p.t];q.possible=[q.t];g.reveal={kind:"inspect",a:{...p,i:a.i},b:{...q,i:a.j},result:"Identitat observada. Les dues fitxes es tornen a ocultar.",...(bonus?{bonusMove:true}:{})};msg=side(s)+": inspecció a "+coord(a.j)+(bonus?" · moviment addicional.":".")}
   if(a.kind==="crown"){g.crowned[s]=true;for(let q of g.board)if(q&&q.s===s&&q.possible.includes(1)&&neutral(g.board.indexOf(q))){q.possible=[...new Set([...q.possible,0])];q.maybe=true;q.known=false}p.t=0;msg=side(s)+" ha coronat un Rei en secret."}
   if(a.kind==="convert"){g.pool[s][a.t]--;g.renounced[s]++;for(let q of g.board)if(q&&q.s===s&&q.possible.includes(1)){q.possible=[...new Set([...q.possible,a.t])];q.known=false;q.maybe=false}p.t=a.t;p.known=false;p.maybe=false;msg=side(s)+" ha renunciat al tron: Hereu → "+types[a.t]+"."}
   if(a.kind==="move"){p.possible=p.possible.filter(t=>destinations(g.board,a.i,t).includes(a.j));let dx=Math.abs(a.i%W-a.j%W),dy=Math.abs(Math.floor(a.i/W)-Math.floor(a.j/W));let m=p.motion={...(p.motion||{})};let shape=dx&&dy?"diag":dx+dy===2?"long":"orth";m[shape]=(m[shape]||0)+1;let forward=(Math.floor(a.j/W)-Math.floor(a.i/W))*(s===0?-1:1);m.forward=Math.max(-8,Math.min(8,(m.forward||0)+forward));m.towardGate=Math.max(-8,Math.min(8,(m.towardGate||0)+distance[a.i]-distance[a.j]));let q=g.board[a.j];msg=side(s)+": "+coord(a.i)+" → "+coord(a.j);
@@ -46,7 +48,10 @@ function engine(rules=4){
    }
    if(g.winner===null&&g.board[a.j]===p&&p.t===0&&doors.includes(a.j))finish(g,s,"El Rei ha arribat a una porta.")
   }
-  g.log.unshift(msg);g.round++;g.quiet=capture?0:g.quiet+1;
+  g.log.unshift(msg);g.round++;
+  if(g.rules>=5)g.bonusMove=bonus;
+  if(bonus){g.spyBonuses=(g.spyBonuses||0)+1;return true}
+  g.quiet=capture?0:g.quiet+1;
   if(g.winner===null)for(let k=0;k<2;k++)if(!g.crowned[k]&&!g.board.some(q=>q&&q.s===k&&q.t===1))finish(g,1-k,"El rival ja no té cap Hereu.");
   if(g.winner===null&&g.quiet>=60)finish(g,-1,"60 torns consecutius sense captures.");
   g.turn=1-s;if(g.winner===null&&!actions(g).length)finish(g,s,"El rival no té accions legals.");return true
@@ -114,11 +119,17 @@ function strategic(){
  }
  function advance(g,a){let b=g.board.slice(),p=b[a.i],s=g.turn,q=b[a.j],win=null,cap=false,crowned=g.crowned.slice(),renounced=g.renounced.slice(),pool=g.pool.map(a=>a.slice());let t=p.t;
   if(a.kind==="move"){if(!q||matrix[t][q.t]){b[a.j]=p;b[a.i]=null;if(q){cap=true;pool[q.s][q.t]++;if(q.t===0)win=s}if(t===0&&doors.includes(a.j))win=s}else if(g.rules===1&&matrix[q.t][t]){b[a.i]=null;pool[s][t]++;cap=true;if(t===0)win=1-s}}
+  else if(a.kind==="inspect"){
+   const bonus=spyBonus(g,q);
+   b[a.i]={...p,known:true,maybe:false,possible:[p.t]};
+   b[a.j]={...q,known:true,maybe:false,possible:[q.t]};
+   if(bonus)return {...g,board:b,bonusMove:true};
+  }
   else if(a.kind==="crown"){b[a.i]={...p,t:0};crowned[s]=true}
   else if(a.kind==="convert"){b[a.i]={...p,t:a.t};pool[s][a.t]--;renounced[s]++}
   if(win===null)for(let k=0;k<2;k++)if(!crowned[k]&&!b.some(p=>p&&p.s===k&&p.t===1))win=1-k;
   let quiet=cap?0:g.quiet+1;if(win===null&&quiet>=60)win=-1;
-  return {...g,board:b,turn:1-s,crowned,renounced,pool,quiet,winner:win}
+  return {...g,board:b,turn:1-s,crowned,renounced,pool,quiet,winner:win,bonusMove:false}
  }
  function evaluate(g,s){
   if(g.winner!==null)return g.winner===-1?0:g.winner===s?10000:-10000;
@@ -307,6 +318,17 @@ function strategic(){
   return 0;
  }
  // Master uses an independent bounded search on plausible positions.
+ // Evaluate a sampled bonus as a pair of legal actions, not as a skipped enemy reply.
+ function inspectFollowUp(z,s,plan){
+  if(!z.bonusMove)return z;
+  let best=z,score=-Infinity;
+  for(const a of actions(z)){
+   const n=advance(z,a);
+   const v=evaluate(n,s)+planValue(n,s,plan)-(n.winner===null&&winningMove(n,1-s)?10000:0);
+   if(v>score){best=n;score=v}
+  }
+  return best;
+ }
  function masterRank(g,s,profile="balanced",plan=null){
   const v=view(g,s),list=actions(v,s);if(!list.length)return [];
   const scenes=Array.from({length:9},()=>sample(v,s));
@@ -317,7 +339,7 @@ function strategic(){
   const info=a=>observationValue(v,a,s)+personalityBias(v,a,s,profile);
   // Detect decisive next-turn moves directly, including royal escape and capture.
 
-  let ranked=list.map(a=>{let next=scenes.map(z=>advance(z,a)),values=next.map((z,k)=>ev(z)-roots[k]);let losses=next.filter(z=>z.winner===1-s||z.winner===null&&winningMove(z,1-s)).length;return {a,n:aggregate(values)+info(a)-penalty(a)-wastedAction(v,a,s)-650*losses/scenes.length,immediate:next.every(z=>z.winner===s),losses,next}});
+  let ranked=list.map(a=>{let next=scenes.map(z=>inspectFollowUp(advance(z,a),s,plan)),values=next.map((z,k)=>ev(z)-roots[k]);let losses=next.filter(z=>z.winner===1-s||z.winner===null&&winningMove(z,1-s)).length;return {a,n:aggregate(values)+info(a)-penalty(a)-wastedAction(v,a,s)-650*losses/scenes.length,immediate:a.kind!=="inspect"&&next.every(z=>z.winner===s),losses,next}});
   ranked.sort((a,b)=>Number(b.immediate)-Number(a.immediate)||a.losses-b.losses||b.n-a.n);
   if(ranked[0].immediate)return ranked.map(({next,...r})=>r);
   function search(z,depth,alpha,beta,budget){
@@ -329,7 +351,7 @@ function strategic(){
    // When a decisive reply is possible, consider every legal defence, not just captures.
    if(winningMove(z,1-z.turn)){
     let safe=[];
-    for(let item of ordered){let next=advance(z,item.a);if(next.winner===z.turn||next.winner===-1||next.winner===null&&!winningMove(next,next.turn))safe.push({...item,next})}
+    for(let item of ordered){let next=advance(z,item.a);if(next.winner===z.turn||next.winner===-1||next.winner===null&&(next.bonusMove||!winningMove(next,next.turn)))safe.push({...item,next})}
     if(!safe.length)return max?-10000:10000;
     ordered=safe;
    }
@@ -350,7 +372,7 @@ function strategic(){
   let floor=Math.min(...finalists.map(r=>r.n));for(let r of ranked)if(!finalists.includes(r))r.n=Math.min(r.n,floor-.01);
   return ranked.sort((a,b)=>a.losses-b.losses||b.n-a.n).map(({next,...r})=>r)
  }
- // Information is useful only when it changes a decision; inspect costs an entire turn.
+ // Information is useful only when it changes a decision.
  function observationValue(v,a,s){
   const q=v.board[a.j];if(!q||q.s===s||q.t!==null)return 0;
   const n=q.possible?.length||3,royal=v.crowned[1-s]&&q.possible.includes(0),near=distance[a.j]<=4;
@@ -390,17 +412,36 @@ function strategic(){
  function strategyRank(g,s,level="hard",profile="balanced",plan=null){
   plan=plan&&plan.round===g.round&&plan.level===level?plan:makePlan(g,s,level,profile,plan);
   if(level==="master")return masterRank(g,s,profile,plan);
-  const v=view(g,s),list=actions(v,s);if(!list.length)return [];
+  const v=view(g,s);let list=actions(v,s);if(!list.length)return [];
+  if(level==="easy")list=list.filter(a=>a.kind!=="inspect");
+  if(level==="normal"&&list.some(a=>a.kind==="inspect")){
+   const recent=(v.log||[]).slice(0,22).some(line=>line.startsWith(side(s)+": inspecció a "));
+   const targets=recent?[]:[...new Set(list.filter(a=>a.kind==="inspect"&&v.board[a.j]?.t===null).map(a=>a.j))];
+   const likely=new Set();
+   if(targets.length){
+    // Work from public information and sampled possibilities, never reveal actual enemy types.
+    const beliefs=Array.from({length:8},()=>sample(v,s));
+    for(const j of targets){
+     const votes=Array(6).fill(0);
+     for(const z of beliefs){const t=z.board[j]?.t;if(Number.isInteger(t))votes[t]++}
+     // Usually require a strong identification. Check a credible royal threat near a door
+     // even if its identity is less certain, where the information can change the next move.
+     if(Math.max(...votes)>=6||v.crowned[1-s]&&distance[j]<=3&&votes[0]>=4)likely.add(j);
+    }
+   }
+   list=list.filter(a=>a.kind!=="inspect"||likely.has(a.j));
+  }
+  if(!list.length)return [];
   const ns=level==="hard"?5:level==="normal"?3:2,scenes=Array.from({length:ns},()=>sample(v,s)),origin=scenes.map(z=>evaluate(z,s)+planValue(z,s,plan));
   const repetition=a=>{if(a.kind!=="move")return 0;let text=side(s)+": "+coord(a.i)+" → "+coord(a.j),reverse=side(s)+": "+coord(a.j)+" → "+coord(a.i);return (g.log||[]).slice(0,24).reduce((n,m)=>n+(m.startsWith(text)?2:m.startsWith(reverse)?1.2:0),0)*(1+g.quiet/70)};
   const aggregate=vals=>vals.reduce((a,b)=>a+b,0)/vals.length*(level==="easy"?.92:.78)+Math.min(...vals)*(level==="easy"?.08:.22);
   let baseRisk=publicGateRisk(v,s);
-  let ranked=list.map(a=>{let next=scenes.map(z=>advance(z,a)),values=next.map((z,k)=>evaluate(z,s)+planValue(z,s,plan)-origin[k]),losses=next.filter(z=>z.winner===1-s||z.winner===null&&winningMove(z,1-s)).length;
+  let ranked=list.map(a=>{let next=scenes.map(z=>inspectFollowUp(advance(z,a),s,plan)),values=next.map((z,k)=>evaluate(z,s)+planValue(z,s,plan)-origin[k]),losses=next.filter(z=>z.winner===1-s||z.winner===null&&winningMove(z,1-s)).length;
    let info=observationValue(v,a,s)+personalityBias(v,a,s,profile),penalty=repetition(a)+wastedAction(v,a,s);
    // Direct public evidence protects against a royal escape even if sampling misses that identity.
    let moved=next[0],publicBoard=moved.board.map(p=>p&&p.s!==s?v.board.find(q=>q&&q.id===p.id)||p:p);
    let risk=publicGateRisk({...v,board:publicBoard},s);
-   return {a,n:aggregate(values)+info-penalty+baseRisk-risk-900*losses/ns,info,penalty,losses,risk,next,immediate:next.every(z=>z.winner===s)};
+   return {a,n:aggregate(values)+info-penalty+baseRisk-risk-900*losses/ns,info,penalty,losses,risk,next,immediate:a.kind!=="inspect"&&next.every(z=>z.winner===s)};
   });
   ranked.sort((a,b)=>Number(b.immediate)-Number(a.immediate)||a.losses-b.losses||b.n-a.n);
   if(ranked[0].immediate)return ranked.map(({next,...r})=>r);

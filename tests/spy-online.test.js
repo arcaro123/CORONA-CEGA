@@ -1,0 +1,35 @@
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const {readFileSync}=require("node:fs");
+const path=require("node:path");
+const vm=require("node:vm");
+const core=require("../engine.js")();
+test("el servidor conserva el torn, espera les dues revelacions i només admet un moviment",()=>{
+ const file=readFileSync(path.join(__dirname,"../server/index.js"),"utf8");
+ const service=vm.runInNewContext(file.slice(file.indexOf("function service("),file.indexOf('const ratlla=require'))+"\nservice");
+ const E={...core,setup(g,s){
+  for(const [i,t] of (s===0?[[56,3],[50,5],[33,1],[100,1]]:[[59,2],[10,1]]))g.board[i]=core.piece(s,t,`${s}-${i}`);
+ }};
+ let clock=1000,serial=0;
+ const {receive}=service(E,()=> (++serial).toString(16).padStart(8,"0"),{profile:()=>({elo:1000})},v=>v,()=>clock);
+ const peer=()=>{const out=[];return {out,send:m=>out.push(m)}};
+ const a=peer(),b=peer();
+ const tell=(c,kind,fields={})=>receive(c,{kind,...fields});
+ tell(a,"hello",{token:"bbbbbbbbbbbbbbbbbbba"});tell(b,"hello",{token:"bbbbbbbbbbbbbbbbbbbb"});
+ tell(a,"create",{minutes:5});tell(b,"join",{code:a.out.at(-1).code});
+ tell(a,"setup",{positions:[]});tell(b,"setup",{positions:[]});
+ assert.equal(a.out.at(-1).clock.active,0);
+ clock+=4500;
+ const inspect={kind:"inspect",i:56,j:59}, move={kind:"move",i:50,j:59};
+ tell(a,"action",{action:inspect});
+ let sa=a.out.at(-1), sb=b.out.at(-1);
+ assert.equal(sa.g.turn,0);assert.equal(sb.event.bonusMove,true);assert.equal(sa.g.bonusMove,true);assert.equal(sa.clock.active,null);
+ assert.equal(sa.clock.remaining[0],295500);assert.equal(sa.g.board[59].t,null);
+ tell(a,"ack");tell(a,"action",{action:move});assert.match(a.out.at(-1).msg,/Espera/);
+ tell(b,"ack");assert.equal(a.out.at(-1).clock.active,0);
+ tell(b,"action",{action:{kind:"move",i:10,j:11}});assert.match(b.out.at(-1).msg,/No és el teu torn/);
+ tell(a,"action",{action:inspect});assert.match(a.out.at(-1).msg,/no permesa/);
+ tell(a,"action",{action:move});
+ sa=a.out.at(-1);assert.equal(sa.g.turn,1);assert.equal(sa.g.bonusMove,false);assert.equal(sa.g.board[59].t,5);assert.equal(sa.event.kind,"combat");
+ tell(a,"ack");tell(b,"ack");assert.equal(a.out.at(-1).clock.active,1);
+});

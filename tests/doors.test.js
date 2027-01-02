@@ -13,7 +13,7 @@ function board(E,t,i){
 
 test("les dues portes admeten exclusivament el Rei i donen la victòria",()=>{
  const E=engine(),legacy=engine(3);
- assert.equal(E.fresh().rules,4);
+ assert.equal(E.fresh().rules,5);
  for(const door of E.doors){
   for(let t=0;t<6;t++){
    // Exercise every geometrically valid approach, including a long Spy move.
